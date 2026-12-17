@@ -49,6 +49,12 @@ const MODERATION_CASE_TYPES = Object.freeze({
   expulsion: { label: 'Expulsion', severity: 'danger' },
 });
 
+const MODERATION_SOURCES_BY_TYPE = Object.freeze({
+  warn: Object.freeze(['strikes']),
+  case: Object.freeze(['moderation_cases']),
+  ban: Object.freeze(['moderation_bans']),
+});
+
 function firstQueryString(value) {
   if (typeof value === 'string') return value;
   if (Array.isArray(value) && typeof value[0] === 'string') return value[0];
@@ -125,7 +131,7 @@ async function resolveWebStrikeGuild(fetchFn, config) {
   return { guildId, guildName: guild?.name ?? null };
 }
 
-async function getModerationColumns(dbPool, table) {
+async function getModerationSchema(dbPool, table) {
   let byPool = moderationColumnCache.get(dbPool);
   if (!byPool) {
     byPool = new Map();
@@ -133,39 +139,25 @@ async function getModerationColumns(dbPool, table) {
   }
   if (byPool.has(table)) return byPool.get(table);
 
-  const columns = new Set();
+  const schema = { columns: new Set(), failed: false };
   try {
     const [rows] = await dbPool.execute(`SHOW COLUMNS FROM \`${table}\``);
     for (const row of Array.isArray(rows) ? rows : []) {
       const name = row.Field ?? row.field ?? row.COLUMN_NAME ?? row.column_name;
-      if (typeof name === 'string') columns.add(name);
+      if (typeof name === 'string') schema.columns.add(name);
     }
   } catch (error) {
+    schema.failed = true;
     console.warn(`[WebRoutes] Could not inspect columns of ${table}:`, error.message);
   }
-  byPool.set(table, columns);
-  return columns;
+  byPool.set(table, schema);
+  return schema;
 }
 
-function buildModerationQuery(table, columns, scope) {
+function moderationScopeClause(columns, scope) {
   const hasGuildId = columns.has('guild_id');
   const hasGuildName = columns.has('guild_name');
   if (scope.kind === 'server' && !hasGuildId && !hasGuildName) return null;
-
-  const guildIdExpression = hasGuildId ? '`guild_id` AS guild_id' : 'NULL AS guild_id';
-  const guildNameExpression = hasGuildName ? '`guild_name` AS guild_name' : 'NULL AS guild_name';
-  let baseColumns;
-  let dateColumn;
-  if (table === 'strikes') {
-    baseColumns = 'discord_id, moderator_discord_id, raison, created_at';
-    dateColumn = 'created_at';
-  } else if (table === 'moderation_cases') {
-    baseColumns = 'discord_id, type, moderator_discord_id, raison, created_at';
-    dateColumn = 'created_at';
-  } else {
-    baseColumns = 'discord_id, banned_at';
-    dateColumn = 'banned_at';
-  }
 
   const conditions = [];
   const params = [];
@@ -183,14 +175,35 @@ function buildModerationQuery(table, columns, scope) {
     if (hasGuildId) conditions.push('(`guild_id` IS NULL OR `guild_id` = \'\')');
     if (hasGuildName) conditions.push('(`guild_name` IS NULL OR `guild_name` = \'\')');
   }
+  return { hasGuildId, hasGuildName, conditions, params };
+}
 
-  const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
+function buildModerationQuery(table, columns, scope) {
+  const clause = moderationScopeClause(columns, scope);
+  if (!clause) return null;
+
+  const guildIdExpression = clause.hasGuildId ? '`guild_id` AS guild_id' : 'NULL AS guild_id';
+  const guildNameExpression = clause.hasGuildName ? '`guild_name` AS guild_name' : 'NULL AS guild_name';
+  let baseColumns;
+  let dateColumn;
+  if (table === 'strikes') {
+    baseColumns = 'discord_id, moderator_discord_id, raison, created_at';
+    dateColumn = 'created_at';
+  } else if (table === 'moderation_cases') {
+    baseColumns = 'discord_id, type, moderator_discord_id, raison, created_at';
+    dateColumn = 'created_at';
+  } else {
+    baseColumns = 'discord_id, banned_at';
+    dateColumn = 'banned_at';
+  }
+
+  const where = clause.conditions.length ? ` WHERE ${clause.conditions.join(' AND ')}` : '';
   const sql = `SELECT ${baseColumns}, ${guildIdExpression}, ${guildNameExpression} FROM \`${table}\`${where} ORDER BY \`${dateColumn}\` DESC LIMIT ?`;
-  return { sql, params: [...params, MODERATION_SOURCE_LIMIT] };
+  return { sql, params: [...clause.params, MODERATION_SOURCE_LIMIT] };
 }
 
 async function queryModerationRows(dbPool, table, scope) {
-  const columns = await getModerationColumns(dbPool, table);
+  const { columns } = await getModerationSchema(dbPool, table);
   const query = buildModerationQuery(table, columns, scope);
   if (!query) return { rows: [], available: false };
   const [rows] = await dbPool.execute(query.sql, query.params);
@@ -264,6 +277,177 @@ async function loadModerationLogEntries(dbPool, scope) {
   return { entries, failedSources, truncatedSources };
 }
 
+function buildModerationSourceQuery(table, columns, scope) {
+  const clause = moderationScopeClause(columns, scope);
+  if (!clause) return null;
+
+  const guildIdExpression = clause.hasGuildId ? '`guild_id` AS guild_id' : 'NULL AS guild_id';
+  const guildNameExpression = clause.hasGuildName ? '`guild_name` AS guild_name' : 'NULL AS guild_name';
+  let fields;
+  if (table === 'strikes') {
+    fields = `'strikes' AS source,
+      'warn' AS action_type,
+      'Avertissement' AS action_label,
+      'warning' AS severity,
+      \`discord_id\` AS target_discord_id,
+      \`moderator_discord_id\` AS moderator_discord_id,
+      \`raison\` AS reason,
+      \`created_at\` AS event_at,
+      ${guildIdExpression},
+      ${guildNameExpression}`;
+  } else if (table === 'moderation_cases') {
+    fields = `'moderation_cases' AS source,
+      'case' AS action_type,
+      CASE \`type\`
+        WHEN 'exclusion' THEN 'Exclusion'
+        WHEN 'bannissement' THEN 'Bannissement'
+        WHEN 'expulsion' THEN 'Expulsion'
+        ELSE COALESCE(NULLIF(\`type\`, ''), 'Cas de modération')
+      END AS action_label,
+      CASE \`type\`
+        WHEN 'exclusion' THEN 'warning'
+        WHEN 'bannissement' THEN 'danger'
+        WHEN 'expulsion' THEN 'danger'
+        ELSE 'warning'
+      END AS severity,
+      \`discord_id\` AS target_discord_id,
+      \`moderator_discord_id\` AS moderator_discord_id,
+      \`raison\` AS reason,
+      \`created_at\` AS event_at,
+      ${guildIdExpression},
+      ${guildNameExpression}`;
+  } else {
+    fields = `'moderation_bans' AS source,
+      'ban' AS action_type,
+      'Bannissement' AS action_label,
+      'danger' AS severity,
+      \`discord_id\` AS target_discord_id,
+      NULL AS moderator_discord_id,
+      NULL AS reason,
+      \`banned_at\` AS event_at,
+      ${guildIdExpression},
+      ${guildNameExpression}`;
+  }
+
+  const where = clause.conditions.length ? ` WHERE ${clause.conditions.join(' AND ')}` : '';
+  return { sql: `SELECT ${fields} FROM \`${table}\`${where}`, params: clause.params };
+}
+
+function buildModerationPageQuery(sourceQueries, scope, typeFilter, searchTerm) {
+  const params = sourceQueries.flatMap((query) => query.params);
+  const filters = [];
+  if (typeFilter !== 'all') {
+    filters.push('logs.action_type = ?');
+    params.push(typeFilter);
+  }
+  if (searchTerm) {
+    const guildExpression = scope.kind === 'server'
+      ? "COALESCE(NULLIF(logs.guild_name, ''), ?)"
+      : 'logs.guild_name';
+    if (scope.kind === 'server') params.push(scope.guildName);
+    filters.push(
+      `INSTR(LOWER(CONCAT_WS(' ', logs.action_label, logs.target_discord_id, logs.moderator_discord_id, logs.reason, ${guildExpression})), ?) > 0`,
+    );
+    params.push(searchTerm);
+  }
+
+  const union = sourceQueries.map((query) => query.sql).join('\nUNION ALL\n');
+  const where = filters.length ? ` WHERE ${filters.join(' AND ')}` : '';
+  const sql = `SELECT logs.*, COUNT(*) OVER() AS total_count
+    FROM (
+      ${union}
+    ) AS logs${where}
+    ORDER BY logs.event_at DESC, logs.source ASC, logs.target_discord_id ASC, logs.moderator_discord_id ASC
+    LIMIT ? OFFSET ?`;
+  return { sql, params };
+}
+
+function mapModerationRow(row, scope) {
+  const date = describeModerationDate(row.event_at);
+  const rowGuildId = row.guild_id ? String(row.guild_id) : null;
+  const rowGuildName = typeof row.guild_name === 'string' && row.guild_name ? row.guild_name : null;
+  return {
+    actionType: row.action_type,
+    actionLabel: row.action_label,
+    severity: row.severity || 'warning',
+    targetDiscordId: row.target_discord_id,
+    moderatorDiscordId: row.moderator_discord_id || null,
+    reason: row.reason || null,
+    guildId: rowGuildId || (scope.kind === 'server' ? scope.guildId : null),
+    guildName: rowGuildName || (scope.kind === 'server' ? scope.guildName : null),
+    createdAt: date.value,
+    formattedDate: date.label,
+    sortTime: date.sortTime,
+    source: row.source,
+  };
+}
+
+async function loadModerationLogPage(dbPool, scope, typeFilter, searchTerm, requestedPage) {
+  const schemaEntries = await Promise.all(MODERATION_TABLES.map(async (table) => (
+    [table, await getModerationSchema(dbPool, table)]
+  )));
+  const schemaByTable = new Map(schemaEntries);
+  const failedSources = MODERATION_TABLES.filter((table) => schemaByTable.get(table)?.failed);
+  const selectedTables = typeFilter === 'all' ? MODERATION_TABLES : (MODERATION_SOURCES_BY_TYPE[typeFilter] || []);
+  const sourceQueries = [];
+
+  for (const table of selectedTables) {
+    const schema = schemaByTable.get(table);
+    if (!schema || schema.failed) continue;
+    const query = buildModerationSourceQuery(table, schema.columns, scope);
+    if (query) sourceQueries.push(query);
+  }
+
+  if (!sourceQueries.length) {
+    return {
+      entries: [],
+      page: 1,
+      totalPages: 1,
+      total: 0,
+      rangeStart: 0,
+      rangeEnd: 0,
+      failedSources,
+      truncatedSources: [],
+    };
+  }
+
+  const pageQuery = buildModerationPageQuery(sourceQueries, scope, typeFilter, searchTerm);
+  const executePage = async (page) => {
+    const [rows] = await dbPool.execute(pageQuery.sql, [
+      ...pageQuery.params,
+      MODERATION_PAGE_SIZE,
+      (page - 1) * MODERATION_PAGE_SIZE,
+    ]);
+    return Array.isArray(rows) ? rows : [];
+  };
+
+  let page = requestedPage;
+  let rows = await executePage(page);
+  let total = rows.length ? Number(rows[0].total_count || 0) : 0;
+
+  if (!rows.length && page > 1) {
+    const firstRows = await executePage(1);
+    total = firstRows.length ? Number(firstRows[0].total_count || 0) : 0;
+    const totalPages = Math.max(1, Math.ceil(total / MODERATION_PAGE_SIZE));
+    page = Math.min(page, totalPages);
+    rows = page === 1 ? firstRows : (total ? await executePage(page) : []);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / MODERATION_PAGE_SIZE));
+  page = Math.min(page, totalPages);
+  const startIndex = (page - 1) * MODERATION_PAGE_SIZE;
+  return {
+    entries: rows.map((row) => mapModerationRow(row, scope)),
+    page,
+    totalPages,
+    total,
+    rangeStart: total ? startIndex + 1 : 0,
+    rangeEnd: Math.min(startIndex + MODERATION_PAGE_SIZE, total),
+    failedSources,
+    truncatedSources: [],
+  };
+}
+
 function matchesModerationSearch(entry, searchTerm) {
   if (!searchTerm) return true;
   return [entry.actionLabel, entry.targetDiscordId, entry.moderatorDiscordId, entry.reason, entry.guildName]
@@ -274,8 +458,37 @@ async function buildBotLogData(dbPool, scope, query) {
   const typeFilter = normalizeModerationTypeFilter(query.type);
   const search = normalizeModerationSearch(query.q);
   const searchTerm = search.toLocaleLowerCase('fr');
-  const { entries, failedSources, truncatedSources } = await loadModerationLogEntries(dbPool, scope);
+  const requestedPage = normalizeModerationPage(query.page);
 
+  if (!dbPool) {
+    return {
+      entries: [],
+      typeFilter,
+      search,
+      page: 1,
+      totalPages: 1,
+      total: 0,
+      rangeStart: 0,
+      rangeEnd: 0,
+      failedSources: [...MODERATION_TABLES],
+      truncatedSources: [],
+      sourceLimit: MODERATION_SOURCE_LIMIT,
+    };
+  }
+
+  try {
+    const page = await loadModerationLogPage(dbPool, scope, typeFilter, searchTerm, requestedPage);
+    return {
+      ...page,
+      typeFilter,
+      search,
+      sourceLimit: MODERATION_SOURCE_LIMIT,
+    };
+  } catch (error) {
+    console.error('[WebRoutes] Error querying the bot moderation log in one pass, falling back:', error.message);
+  }
+
+  const { entries, failedSources, truncatedSources } = await loadModerationLogEntries(dbPool, scope);
   const matching = entries
     .filter((entry) => typeFilter === 'all' || entry.actionType === typeFilter)
     .filter((entry) => matchesModerationSearch(entry, searchTerm))
@@ -283,7 +496,7 @@ async function buildBotLogData(dbPool, scope, query) {
 
   const total = matching.length;
   const totalPages = Math.max(1, Math.ceil(total / MODERATION_PAGE_SIZE));
-  const page = Math.min(normalizeModerationPage(query.page), totalPages);
+  const page = Math.min(requestedPage, totalPages);
   const startIndex = (page - 1) * MODERATION_PAGE_SIZE;
 
   return {
@@ -345,7 +558,22 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     }
   });
 
-  async function buildProfileData(req, user, memberData, { staffView = false } = {}) {
+  function createProfilePrefetch(req, userId, { includeSanctions = false } = {}) {
+    const cachedRoblox = req.robloxCache?.get(userId);
+    const roblox = cachedRoblox
+      ? Promise.resolve(cachedRoblox)
+      : getLinkedRobloxData(userId, { pool, sitePool, fetchFn }).then((value) => {
+        req.robloxCache?.set(userId, value);
+        return value;
+      });
+    return {
+      roblox,
+      roleNames: fetchGuildRoleNames({ fetchFn }),
+      sanctions: includeSanctions ? fetchMemberSanctions(userId, pool) : Promise.resolve(null),
+    };
+  }
+
+  async function buildProfileData(req, user, memberData, { staffView = false, prefetch = null } = {}) {
     const discordCreatedAt = getDiscordCreationDate(user.id);
     const discordInfo = {
       id: user.id,
@@ -356,18 +584,15 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       formattedCreatedAt: formatDate(discordCreatedAt),
       accountAge: formatAccountAge(discordCreatedAt),
     };
-    const cacheKey = user.id;
-    let roblox = req.robloxCache?.get(cacheKey);
-    if (!roblox) {
-      roblox = await getLinkedRobloxData(user.id, { pool, sitePool, fetchFn });
-      req.robloxCache?.set(cacheKey, roblox);
-    }
     const targetAccess = hasTargetRole(memberData);
-    const roleNames = await fetchGuildRoleNames({ fetchFn });
+    const data = prefetch
+      || createProfilePrefetch(req, user.id, { includeSanctions: targetAccess || staffView });
+    const [roblox, roleNames, sanctions] = await Promise.all([
+      data.roblox,
+      data.roleNames,
+      data.sanctions,
+    ]);
     const grades = getGrades(memberData?.roles || [], roleNames);
-    const sanctions = (targetAccess || staffView)
-      ? await fetchMemberSanctions(user.id, pool)
-      : null;
     return {
       discordInfo,
       memberData: memberData || { inGuild: false, roles: [], hasTargetRole: false },
@@ -536,7 +761,19 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
 
   router.get('/members/:discordUserId', async (req, res) => {
     try {
-      const member = await fetchLinkedMember(req.params.discordUserId, { pool, sitePool, fetchFn });
+      const targetUserId = req.params.discordUserId;
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(targetUserId)) {
+        return res.status(404).render('error', {
+          title: 'Membre introuvable',
+          message: 'Aucun lien Roblox-Discord trouvé pour ce compte.',
+        });
+      }
+      const prefetch = createProfilePrefetch(req, targetUserId, { includeSanctions: true });
+      const [member, roleData, deaths] = await Promise.all([
+        fetchLinkedMember(targetUserId, { pool, sitePool, fetchFn }),
+        fetchGuildMemberRoles({ userId: targetUserId, fetchFn }),
+        fetchMemberDeaths(targetUserId, pool, { isStaff: true }),
+      ]);
       if (!member) {
         return res.status(404).render('error', {
           title: 'Membre introuvable',
@@ -549,9 +786,10 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
         globalName: member.global_name,
         avatarUrl: member.avatar_url,
       };
-      const roleData = await fetchGuildMemberRoles({ userId: targetUser.id, fetchFn });
-      const profile = await buildProfileData(req, targetUser, roleData, { staffView: true });
-      const deaths = await fetchMemberDeaths(targetUser.id, pool, { isStaff: true });
+      const profile = await buildProfileData(req, targetUser, roleData, {
+        staffView: true,
+        prefetch,
+      });
       res.render('profile-detail', {
         title: `${targetUser.globalName} | Supervision`,
         ...profile,

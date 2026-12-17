@@ -5,8 +5,8 @@
   <p class="eyebrow">Réponses</p>
   <h1 style="font-size: 1.8rem; margin: 0.35rem 0;"><%= adminScope ? 'Toutes les candidatures' : 'Vos candidatures' %></h1>
   <p class="muted"><%= adminScope
-    ? 'Vue d’administration : vous voyez ici les réponses à tous les formulaires du site, y compris ceux créés par d’autres membres.'
-    : 'Vous ne voyez ici que les réponses aux formulaires que vous avez créés.' %></p>
+    ? 'Réponses aux formulaires de tous les créateurs.'
+    : 'Réponses à vos formulaires.' %></p>
 </section>
 
 <% if (!entries.length) { %>
@@ -15,7 +15,7 @@
       <span class="empty-state-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5.5h14v10H9l-4 3.5z"/></svg>
       </span>
-      <p><%= adminScope ? 'Aucune candidature n’a encore été reçue sur ce site.' : 'Vous n’avez pas encore de formulaire. Créez-en un depuis l’onglet Candidatures.' %></p>
+      <p><%= adminScope ? 'Aucune candidature reçue.' : 'Aucun formulaire créé. Rendez-vous dans Candidatures pour en créer un.' %></p>
     </div>
   </section>
 <% } else { %>
@@ -83,7 +83,7 @@
           <% }); %>
         </div>
       <% } else { %>
-        <p class="muted">Aucune candidature reçue pour l’instant.</p>
+        <p class="muted">Aucune candidature reçue.</p>
       <% } %>
     </section>
   <% }); %>

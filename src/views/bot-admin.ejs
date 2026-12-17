@@ -21,100 +21,89 @@
   const jsLiteral = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 %>
 <style>
-  .bot-admin-shell { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1.5rem; }
-  .bot-panel { min-width: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
-  .bot-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
-  .bot-panel-head h2 { font-size: 1rem; margin: 0.15rem 0 0; }
-  .bot-panel-head p { margin: 0; }
-  .bot-server-search { width: 100%; margin-bottom: 0.75rem; padding: 0.55rem 0.7rem; border: 1px solid var(--field-border); border-radius: var(--radius-sm); color: var(--text-main); background: var(--field-bg); font: inherit; font-size: 0.85rem; }
-  .bot-server-search:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-  .bot-server-list { display: grid; gap: 0.4rem; max-height: 620px; overflow-y: auto; padding-right: 2px; }
-  .bot-server-item { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 0.65rem; padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-main); text-decoration: none; background: var(--bg-subtle); }
+  .bot-admin-shell { display: grid; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
+  .bot-servers { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+  .bot-servers .section-head { margin-bottom: 0; }
+  .bot-server-search { font-size: 0.85rem; }
+  .bot-server-list { max-height: 600px; overflow-y: auto; padding-right: 2px; }
+  .bot-server-item { display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--text-main); text-decoration: none; }
   .bot-server-item:hover { border-color: var(--border-strong); text-decoration: none; }
-  .bot-server-item.is-active { border-color: var(--accent); box-shadow: inset 2px 0 var(--accent); background: var(--bg-elevated); }
+  .bot-server-item.is-active { border-color: var(--accent); background: var(--bg-elevated); box-shadow: inset 2px 0 var(--accent); }
   .bot-server-item[hidden] { display: none; }
-  .bot-server-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: var(--bg-pill); color: var(--text-muted); font-size: 0.72rem; font-weight: 700; }
-  .bot-server-name { display: block; min-width: 0; font-size: 0.88rem; font-weight: 600; overflow-wrap: anywhere; }
-  .bot-server-meta { display: block; margin-top: 2px; color: var(--text-muted); font-size: 0.75rem; overflow-wrap: anywhere; }
-  .bot-log-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
-  .bot-log-head h2 { font-size: 1.15rem; margin: 0.2rem 0 0; overflow-wrap: anywhere; }
-  .bot-log-stat { display: flex; align-items: baseline; gap: 0.4rem; white-space: nowrap; }
-  .bot-log-stat-value { font-family: "Space Grotesk", sans-serif; font-size: 1.15rem; font-weight: 700; }
-  .bot-log-stat-label { color: var(--text-muted); font-size: 0.75rem; }
-  .bot-scope-note { margin: 0.8rem 0 0; color: var(--text-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
-  .bot-log-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; margin: 0.9rem 0; }
-  .bot-log-toolbar .bot-tool-field { display: grid; gap: 0.3rem; min-width: 0; }
-  .bot-log-toolbar label { color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
-  .bot-log-toolbar select, .bot-log-toolbar input[type="search"] { min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid var(--field-border); border-radius: var(--radius-sm); color: var(--text-main); background: var(--field-bg); font: inherit; font-size: 0.85rem; }
-  .bot-log-toolbar select { min-width: 170px; }
-  .bot-log-toolbar input[type="search"] { width: min(280px, 100%); }
-  .bot-log-toolbar .btn { padding: 0.5rem 0.85rem; }
-  .bot-inline-notice { margin: 0.75rem 0; }
-  .bot-log-content { min-width: 0; }
-  .bot-log-summary { color: var(--text-muted); font-size: 0.78rem; margin: 0.9rem 0 0.55rem; }
-  .bot-log-list { display: grid; gap: 0.45rem; }
-  .bot-log-row { display: grid; grid-template-columns: minmax(110px, 130px) minmax(0, 1fr) auto; align-items: start; gap: 0.75rem; padding: 0.75rem 0.85rem; border: 1px solid var(--border); border-left-width: 2px; border-radius: var(--radius-sm); background: var(--bg-subtle); }
+  .bot-server-icon { overflow: hidden; object-fit: cover; }
+  .bot-server-name, .bot-server-meta { display: block; }
+  .bot-server-name { font-weight: 600; font-size: 0.85rem; overflow-wrap: anywhere; }
+  .bot-server-meta { overflow-wrap: anywhere; }
+  .bot-server-empty { padding: 1rem 0.75rem; }
+  .bot-logs { min-width: 0; }
+  .bot-log-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--border); }
+  .bot-log-head h2 { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
+  .bot-log-total { display: flex; align-items: baseline; gap: 0.35rem; white-space: nowrap; }
+  .bot-log-total strong { font-family: "Space Grotesk", sans-serif; font-size: 1.2rem; line-height: 1; }
+  .bot-log-total span { font-size: 0.75rem; }
+  .bot-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; margin: 0.9rem 0; }
+  .bot-toolbar label { display: block; margin-bottom: 0.3rem; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
+  .bot-toolbar select { min-width: 170px; }
+  .bot-toolbar input[type="search"] { width: min(280px, 100%); }
+  .bot-toolbar .btn { padding: 0.55rem 0.85rem; }
+  .bot-log-content { display: grid; gap: 0.75rem; min-width: 0; }
+  .bot-log-summary { margin: 0; color: var(--text-muted); font-size: 0.78rem; }
+  .bot-log-row { border-left-width: 2px; }
   .bot-log-row.is-warning { border-left-color: var(--warning); }
   .bot-log-row.is-danger { border-left-color: var(--danger); }
-  .bot-log-kind { padding-top: 0.1rem; }
-  .bot-log-main { min-width: 0; }
-  .bot-log-title { font-weight: 600; font-size: 0.88rem; }
-  .bot-log-meta { margin-top: 2px; color: var(--text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }
-  .bot-log-date { color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
-  .bot-empty { display: grid; justify-items: start; gap: 0.4rem; padding: 1.4rem; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-muted); font-size: 0.85rem; }
-  .bot-empty strong { color: var(--text-main); font-size: 0.92rem; }
-  .bot-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.9rem; }
+  .bot-log-row.is-warning .bot-log-icon { color: var(--warning); }
+  .bot-log-row.is-danger .bot-log-icon { color: var(--danger); }
+  .bot-log-row .row-subtitle { overflow-wrap: anywhere; }
+  .bot-log-aside { align-self: flex-start; }
+  .bot-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
   @media (max-width: 900px) {
     .bot-admin-shell { grid-template-columns: minmax(0, 1fr); }
-    .bot-server-list { max-height: none; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    .bot-server-list { max-height: none; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   }
-  @media (max-width: 620px) {
-    .bot-log-head { flex-direction: column; }
-    .bot-log-row { grid-template-columns: minmax(0, 1fr); }
-    .bot-log-date { white-space: normal; }
-    .bot-log-toolbar select, .bot-log-toolbar input[type="search"] { width: 100%; }
+  @media (max-width: 720px) {
+    .bot-log-head { flex-direction: column; gap: 0.4rem; }
+    .bot-toolbar select, .bot-toolbar input[type="search"] { width: 100%; }
   }
 </style>
 
-<div class="page-head">
-  <h1 class="page-title">Administration du bot</h1>
-  <p class="muted">Serveurs et journaux de modération de l’application FPCS Discord Bot.</p>
-</div>
+<section class="card">
+  <p class="eyebrow">Administration</p>
+  <h1 style="font-size: 1.8rem; margin: 0.35rem 0;">Journal de modération</h1>
+  <p class="muted">Avertissements, cas de modération et bannissements par serveur.</p>
+</section>
 
 <div class="bot-admin-shell">
-  <aside class="bot-panel" aria-labelledby="bot-servers-title">
-    <div class="bot-panel-head">
-      <div>
-        <p class="eyebrow">Navigation</p>
-        <h2 id="bot-servers-title">Serveurs</h2>
-      </div>
-      <span class="badge badge-cyan"><%= guilds.length %></span>
+  <aside class="card bot-servers" aria-labelledby="bot-servers-title">
+    <div class="section-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 4.5h10v15H7z"/><path d="M4 8.5h3M4 12h3M4 15.5h3M17 8.5h3M17 12h3M17 15.5h3"/></svg>
+      <h2 id="bot-servers-title">Serveurs</h2>
+      <span class="row-aside"><span class="badge badge-cyan"><%= guilds.length %></span></span>
     </div>
-    <input class="bot-server-search" id="bot-server-search" type="search" placeholder="Rechercher un serveur" aria-label="Rechercher un serveur">
-    <nav class="bot-server-list" id="bot-server-list" aria-label="Liste des serveurs">
+    <input class="field-input bot-server-search" id="bot-server-search" type="search" placeholder="Rechercher un serveur" aria-label="Rechercher un serveur">
+    <nav class="row-list bot-server-list" id="bot-server-list" aria-label="Serveurs">
       <a class="bot-server-item<%= selectedScope.kind === 'general' ? ' is-active' : '' %>"
         href="<%= buildBotLogUrl('general', 'all', '', 1) %>"
         data-scope="general"
-        data-scope-name="Journaux généraux">
-        <span class="bot-server-icon" aria-hidden="true">JG</span>
-        <span>
+        data-scope-name="Journaux généraux"<%= selectedScope.kind === 'general' ? ' aria-current="page"' : '' %>>
+        <span class="row-icon bot-server-icon" aria-hidden="true">JG</span>
+        <span class="row-body">
           <span class="bot-server-name">Journaux généraux</span>
-          <span class="bot-server-meta">Sans rattachement à un serveur</span>
+          <span class="row-subtitle bot-server-meta">Sans serveur</span>
         </span>
       </a>
-      <% guilds.forEach((guild) => { %>
-        <a class="bot-server-item<%= selectedScope.kind === 'server' && selectedScope.id === guild.id ? ' is-active' : '' %>"
+      <% guilds.forEach((guild) => { const active = selectedScope.kind === 'server' && selectedScope.id === guild.id; %>
+        <a class="bot-server-item<%= active ? ' is-active' : '' %>"
           href="<%= buildBotLogUrl(guild.id, 'all', '', 1) %>"
           data-scope="<%= guild.id %>"
-          data-scope-name="<%= guild.name %>">
+          data-scope-name="<%= guild.name %>"<%= active ? ' aria-current="page"' : '' %>>
           <% if (guild.iconUrl) { %>
-            <img class="bot-server-icon" src="<%= guild.iconUrl %>" alt="" loading="lazy">
+            <img class="row-icon bot-server-icon" src="<%= guild.iconUrl %>" alt="" loading="lazy">
           <% } else { %>
-            <span class="bot-server-icon" aria-hidden="true"><%= initials(guild.name) %></span>
+            <span class="row-icon bot-server-icon" aria-hidden="true"><%= initials(guild.name) %></span>
           <% } %>
-          <span>
+          <span class="row-body">
             <span class="bot-server-name"><%= guild.name %></span>
-            <span class="bot-server-meta">
+            <span class="row-subtitle bot-server-meta">
               <%= guild.memberCount === null ? 'Membres indisponibles' : `${guild.memberCount.toLocaleString('fr-FR')} membres` %><%= guild.isConfigured ? ' · serveur principal' : '' %>
             </span>
           </span>
@@ -122,104 +111,104 @@
       <% }); %>
     </nav>
     <% if (!guilds.length) { %>
-      <div class="bot-empty" style="margin-top: 0.75rem;">
-        <strong>Aucun serveur disponible</strong>
-        <span>Le bot ne renvoie actuellement aucun serveur exploitable.</span>
+      <div class="empty-state bot-server-empty">
+        <p class="muted">Aucun serveur disponible.</p>
       </div>
     <% } %>
     <% if (guildError) { %>
-      <div class="notice notice-warning bot-inline-notice"><%= guildError %></div>
+      <div class="notice notice-warning"><%= guildError %></div>
     <% } %>
   </aside>
 
-  <section class="bot-panel" aria-labelledby="bot-logs-title">
+  <section class="card bot-logs" aria-labelledby="bot-logs-title">
     <header class="bot-log-head">
       <div>
-        <p class="eyebrow">Espace de travail</p>
         <h2 id="bot-logs-title"><%= selectedScope.name %></h2>
-        <p class="muted" id="bot-logs-subtitle" style="font-size: 0.82rem; margin-top: 0.2rem;">
-          <%= selectedScope.kind === 'server' ? 'Avertissements, cas de modération et bannissements enregistrés pour ce serveur.' : 'Journaux non rattachés à un serveur.' %>
+        <p class="row-subtitle" id="bot-logs-subtitle" style="margin-top: 2px;">
+          <%= selectedScope.kind === 'server' ? 'Avertissements, cas et bannissements' : 'Entrées sans serveur' %>
         </p>
       </div>
-      <div class="bot-log-stat" aria-label="<%= total %> entrées">
-        <span class="bot-log-stat-value" id="bot-total-count"><%= total %></span>
-        <span class="bot-log-stat-label">entrées</span>
+      <div class="bot-log-total">
+        <strong id="bot-total-count"><%= total %></strong>
+        <span class="muted" id="bot-total-label"><%= total > 1 ? 'entrées' : 'entrée' %></span>
       </div>
     </header>
 
-    <p class="bot-scope-note" id="bot-scope-note">
-      <%= selectedScope.kind === 'server'
-        ? 'Les anciens enregistrements sans serveur restent dans « Journaux généraux ».'
-        : 'Cette section contient uniquement les journaux que la base ne rattache pas à un serveur. Aucune affectation n’est supposée.' %>
-    </p>
-
-    <form class="bot-log-toolbar" id="bot-log-filters" method="get" action="/administration/bot">
+    <form class="bot-toolbar" id="bot-log-filters" method="get" action="/administration/bot">
       <input type="hidden" name="serveur" value="<%= selectedScope.id %>">
-      <div class="bot-tool-field">
-        <label for="bot-log-type">Type d’action</label>
+      <div>
+        <label for="bot-log-type">Type</label>
         <select class="field-input" id="bot-log-type" name="type">
           <% TYPE_OPTIONS.forEach((option) => { %>
             <option value="<%= option.value %>"<%= typeFilter === option.value ? ' selected' : '' %>><%= option.label %></option>
           <% }); %>
         </select>
       </div>
-      <div class="bot-tool-field">
+      <div>
         <label for="bot-log-search">Rechercher</label>
-        <input type="search" id="bot-log-search" name="q" value="<%= search %>" maxlength="80" placeholder="Membre, raison, modérateur">
+        <input class="field-input" type="search" id="bot-log-search" name="q" value="<%= search %>" maxlength="80" placeholder="Membre, raison, modérateur">
       </div>
-      <button class="btn btn-outline btn-sm" type="submit">Appliquer</button>
+      <button class="btn btn-outline btn-sm" type="submit">Filtrer</button>
       <button class="btn btn-outline btn-sm" id="bot-log-refresh" type="button">Actualiser</button>
     </form>
 
     <div class="bot-log-content" id="bot-log-content" aria-live="polite">
       <% if (failedSources.length === 3) { %>
-        <div class="notice notice-danger bot-inline-notice">Le journal de modération est indisponible : aucune des tables de modération n’a pu être interrogée.</div>
+        <div class="notice notice-danger">Journal indisponible : aucune source n’a pu être chargée.</div>
       <% } else if (failedSources.length) { %>
-        <div class="notice notice-warning bot-inline-notice">Journal incomplet : <%= sourceList(failedSources) %> n’ont pas pu être chargés.</div>
+        <div class="notice notice-warning">Sources indisponibles : <%= sourceList(failedSources) %>.</div>
       <% } %>
       <% if (truncatedSources.length) { %>
-        <div class="notice notice-warning bot-inline-notice">Seuls les <%= sourceLimit %> enregistrements les plus récents de <%= sourceList(truncatedSources) %> sont affichés : le total est donc un minimum.</div>
+        <div class="notice notice-warning">Seuls les <%= sourceLimit %> derniers enregistrements de <%= sourceList(truncatedSources) %> sont inclus ; le total est partiel.</div>
       <% } %>
 
       <% if (!total) { %>
-        <div class="bot-empty">
-          <strong>Aucun journal à afficher</strong>
-          <span><%= failedSources.length === 3
-            ? 'Aucune source de modération n’a pu être chargée.'
+        <div class="empty-state">
+          <span class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.8h7l4 4V20H7z"/><path d="M14 4v4h4M9.5 12h5M9.5 15.5h5"/></svg>
+          </span>
+          <p><%= failedSources.length === 3
+            ? 'Aucune source n’a pu être chargée.'
             : (failedSources.length
-              ? 'Certaines sources n’ont pas pu être chargées.'
+              ? 'Aucune entrée dans les sources disponibles.'
               : (typeFilter === 'all' || search
-                ? 'Aucun enregistrement ne correspond à cette sélection.'
-                : 'Aucun enregistrement enregistré pour cette sélection.')) %></span>
+                ? 'Aucune entrée pour cette sélection.'
+                : 'Aucune entrée enregistrée.')) %></p>
         </div>
       <% } else { %>
-        <p class="bot-log-summary">Affichage de <%= rangeStart %> à <%= rangeEnd %> sur <%= total %> enregistrement<%= total > 1 ? 's' : '' %> · Page <%= page %> sur <%= totalPages %></p>
-        <div class="bot-log-list">
+        <p class="bot-log-summary"><%= rangeStart %>–<%= rangeEnd %> sur <%= total %></p>
+        <div class="row-list">
           <% entries.forEach((entry) => { %>
-            <article class="bot-log-row is-<%= entry.severity %>">
-              <div class="bot-log-kind">
-                <span class="badge badge-<%= entry.severity %>"><%= entry.actionLabel %></span>
-              </div>
-              <div class="bot-log-main">
-                <div class="bot-log-title"><%= entry.actionLabel %></div>
-                <div class="bot-log-meta">Cible&nbsp;: <%= entry.targetDiscordId || '—' %> · Modérateur&nbsp;: <%= entry.moderatorDiscordId || '—' %></div>
-                <div class="bot-log-meta">Raison&nbsp;: <%= entry.reason || '—' %></div>
+            <article class="data-row bot-log-row is-<%= entry.severity %>">
+              <span class="row-icon bot-log-icon" aria-hidden="true">
+                <% if (entry.severity === 'danger') { %>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+                <% } else { %>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4l8 15H4z"/><path d="M12 9.5v3.5M12 16h.01"/></svg>
+                <% } %>
+              </span>
+              <div class="row-body">
+                <div class="row-title"><%= entry.actionLabel %></div>
+                <div class="row-subtitle">Cible : <%= entry.targetDiscordId || '—' %> · Modérateur : <%= entry.moderatorDiscordId || '—' %></div>
+                <div class="row-subtitle"><%= entry.reason || 'Sans raison' %></div>
                 <% if (entry.guildName) { %>
-                  <div class="bot-log-meta">Serveur&nbsp;: <%= entry.guildName %></div>
+                  <div class="row-subtitle"><%= entry.guildName %></div>
                 <% } %>
               </div>
-              <div class="bot-log-date"><%= entry.formattedDate %></div>
+              <div class="row-aside bot-log-aside">
+                <span class="row-date"><%= entry.formattedDate %></span>
+              </div>
             </article>
           <% }); %>
         </div>
         <% if (totalPages > 1) { %>
-          <nav class="bot-pagination" aria-label="Pagination du journal de modération">
+          <nav class="bot-pagination" aria-label="Pagination du journal">
             <% if (page > 1) { %>
-              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page - 1) %>" data-page="<%= page - 1 %>">Page précédente</a>
+              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page - 1) %>" data-page="<%= page - 1 %>">Précédent</a>
             <% } %>
             <span class="muted" style="font-size: 0.78rem;">Page <%= page %> sur <%= totalPages %></span>
             <% if (page < totalPages) { %>
-              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page + 1) %>" data-page="<%= page + 1 %>">Page suivante</a>
+              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page + 1) %>" data-page="<%= page + 1 %>">Suivant</a>
             <% } %>
           </nav>
         <% } %>
@@ -249,14 +238,28 @@
   var serverSearch = document.getElementById('bot-server-search');
   var title = document.getElementById('bot-logs-title');
   var subtitle = document.getElementById('bot-logs-subtitle');
-  var note = document.getElementById('bot-scope-note');
   var totalCount = document.getElementById('bot-total-count');
+  var totalLabel = document.getElementById('bot-total-label');
 
   function make(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined && text !== null) node.textContent = String(text);
     return node;
+  }
+
+  function icon(pathData) {
+    var namespace = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(namespace, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(namespace, 'path');
+    path.setAttribute('d', pathData);
+    svg.append(path);
+    return svg;
   }
 
   function labelList(sources) {
@@ -277,7 +280,10 @@
   function syncControls(data) {
     var items = document.querySelectorAll('.bot-server-item');
     Array.prototype.forEach.call(items, function (item) {
-      item.classList.toggle('is-active', item.getAttribute('data-scope') === data.scope.id);
+      var active = item.getAttribute('data-scope') === data.scope.id;
+      item.classList.toggle('is-active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
     });
     if (typeSelect.value !== data.typeFilter) typeSelect.value = data.typeFilter;
     if (searchInput.value !== data.search) searchInput.value = data.search;
@@ -285,37 +291,40 @@
     if (hiddenScope) hiddenScope.value = data.scope.id;
     if (title) title.textContent = data.scope.name;
     if (subtitle) subtitle.textContent = data.scope.kind === 'server'
-      ? 'Avertissements, cas de modération et bannissements enregistrés pour ce serveur.'
-      : 'Journaux non rattachés à un serveur.';
-    if (note) note.textContent = data.scope.kind === 'server'
-      ? 'Les anciens enregistrements sans serveur restent dans « Journaux généraux ».'
-      : 'Cette section contient uniquement les journaux que la base ne rattache pas à un serveur. Aucune affectation n’est supposée.';
+      ? 'Avertissements, cas et bannissements'
+      : 'Entrées sans serveur';
     if (totalCount) totalCount.textContent = String(data.total);
+    if (totalLabel) totalLabel.textContent = data.total > 1 ? 'entrées' : 'entrée';
   }
 
   function appendNotices(fragment, data) {
     if (data.failedSources.length >= 3) {
-      fragment.append(make('div', 'notice notice-danger bot-inline-notice', 'Le journal de modération est indisponible : aucune des tables de modération n’a pu être interrogée.'));
+      fragment.append(make('div', 'notice notice-danger', 'Journal indisponible : aucune source n’a pu être chargée.'));
     } else if (data.failedSources.length) {
-      fragment.append(make('div', 'notice notice-warning bot-inline-notice', 'Journal incomplet : ' + labelList(data.failedSources) + ' n’ont pas pu être chargés.'));
+      fragment.append(make('div', 'notice notice-warning', 'Sources indisponibles : ' + labelList(data.failedSources) + '.'));
     }
     if (data.truncatedSources.length) {
-      fragment.append(make('div', 'notice notice-warning bot-inline-notice', 'Seuls les ' + data.sourceLimit + ' enregistrements les plus récents de ' + labelList(data.truncatedSources) + ' sont affichés : le total est donc un minimum.'));
+      fragment.append(make('div', 'notice notice-warning', 'Seuls les ' + data.sourceLimit + ' derniers enregistrements de ' + labelList(data.truncatedSources) + ' sont inclus ; le total est partiel.'));
     }
   }
 
   function appendRow(list, entry) {
-    var row = make('article', 'bot-log-row is-' + entry.severity);
-    var kind = make('div', 'bot-log-kind');
-    kind.append(make('span', 'badge badge-' + entry.severity, entry.actionLabel));
+    var row = make('article', 'data-row bot-log-row is-' + entry.severity);
+    var iconWrap = make('span', 'row-icon bot-log-icon');
+    iconWrap.setAttribute('aria-hidden', 'true');
+    iconWrap.append(icon(entry.severity === 'danger'
+      ? 'M12 4a8 8 0 100 16 8 8 0 000-16zM8.5 8.5l7 7M15.5 8.5l-7 7'
+      : 'M12 4l8 15H4zM12 9.5v3.5M12 16h.01'));
 
-    var main = make('div', 'bot-log-main');
-    main.append(make('div', 'bot-log-title', entry.actionLabel));
-    main.append(make('div', 'bot-log-meta', 'Cible : ' + (entry.targetDiscordId || '—') + ' · Modérateur : ' + (entry.moderatorDiscordId || '—')));
-    main.append(make('div', 'bot-log-meta', 'Raison : ' + (entry.reason || '—')));
-    if (entry.guildName) main.append(make('div', 'bot-log-meta', 'Serveur : ' + entry.guildName));
+    var body = make('div', 'row-body');
+    body.append(make('div', 'row-title', entry.actionLabel));
+    body.append(make('div', 'row-subtitle', 'Cible : ' + (entry.targetDiscordId || '—') + ' · Modérateur : ' + (entry.moderatorDiscordId || '—')));
+    body.append(make('div', 'row-subtitle', entry.reason || 'Sans raison'));
+    if (entry.guildName) body.append(make('div', 'row-subtitle', entry.guildName));
 
-    row.append(kind, main, make('div', 'bot-log-date', entry.formattedDate));
+    var aside = make('div', 'row-aside bot-log-aside');
+    aside.append(make('span', 'row-date', entry.formattedDate));
+    row.append(iconWrap, body, aside);
     list.append(row);
   }
 
@@ -324,22 +333,22 @@
     appendNotices(fragment, data);
 
     if (!data.total) {
-      var empty = make('div', 'bot-empty');
-      empty.append(make('strong', '', 'Aucun journal à afficher'));
-      var reason = data.failedSources.length >= 3
-        ? 'Aucune source de modération n’a pu être chargée.'
+      var empty = make('div', 'empty-state');
+      empty.append(make('p', '', data.failedSources.length >= 3
+        ? 'Aucune source n’a pu être chargée.'
         : (data.failedSources.length
-          ? 'Certaines sources n’ont pas pu être chargées.'
-          : 'Aucun enregistrement ne correspond à cette sélection.');
-      empty.append(make('span', '', reason));
+          ? 'Aucune entrée dans les sources disponibles.'
+          : (data.typeFilter !== 'all' || data.search
+            ? 'Aucune entrée pour cette sélection.'
+            : 'Aucune entrée enregistrée.'))));
       fragment.append(empty);
       panel.replaceChildren(fragment);
       return;
     }
 
-    fragment.append(make('p', 'bot-log-summary', 'Affichage de ' + data.rangeStart + ' à ' + data.rangeEnd + ' sur ' + data.total + ' enregistrement' + (data.total > 1 ? 's' : '') + ' · Page ' + data.page + ' sur ' + data.totalPages));
+    fragment.append(make('p', 'bot-log-summary', data.rangeStart + '–' + data.rangeEnd + ' sur ' + data.total));
 
-    var list = make('div', 'bot-log-list');
+    var list = make('div', 'row-list');
     data.entries.forEach(function (entry) {
       appendRow(list, entry);
     });
@@ -347,16 +356,16 @@
 
     if (data.totalPages > 1) {
       var pagination = make('nav', 'bot-pagination');
-      pagination.setAttribute('aria-label', 'Pagination du journal de modération');
+      pagination.setAttribute('aria-label', 'Pagination du journal');
       if (data.page > 1) {
-        var previous = make('button', 'btn btn-outline btn-sm', 'Page précédente');
+        var previous = make('button', 'btn btn-outline btn-sm', 'Précédent');
         previous.type = 'button';
         previous.setAttribute('data-page', String(data.page - 1));
         pagination.append(previous);
       }
       pagination.append(make('span', 'muted', 'Page ' + data.page + ' sur ' + data.totalPages));
       if (data.page < data.totalPages) {
-        var next = make('button', 'btn btn-outline btn-sm', 'Page suivante');
+        var next = make('button', 'btn btn-outline btn-sm', 'Suivant');
         next.type = 'button';
         next.setAttribute('data-page', String(data.page + 1));
         pagination.append(next);
@@ -387,7 +396,7 @@
       syncControls(data);
       render(data);
     } catch (error) {
-      panel.replaceChildren(make('div', 'notice notice-danger bot-inline-notice', 'Les journaux n’ont pas pu être chargés. Veuillez réessayer.'));
+      panel.replaceChildren(make('div', 'notice notice-danger', 'Impossible de charger le journal.'));
     } finally {
       panel.setAttribute('aria-busy', 'false');
     }
@@ -430,6 +439,7 @@
   panel.addEventListener('click', function (event) {
     var button = event.target.closest('[data-page]');
     if (!button) return;
+    event.preventDefault();
     var page = Number.parseInt(button.getAttribute('data-page'), 10);
     if (!Number.isSafeInteger(page) || page < 1) return;
     state.page = page;

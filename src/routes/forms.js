@@ -24,7 +24,6 @@ import {
   normalizeImageUrl,
   FORM_STATUS,
   RESPONSE_STATUS,
-  countResponsesByCreator,
   createForm,
   ensureFormsTables,
   findAcceptedResponse,
@@ -1885,22 +1884,28 @@ export function createResponsesRouter({
   router.get('/', async (req, res) => {
     try {
       const scope = formsOwnerScope(req);
-      const [forms, responses, pendingCount] = await Promise.all([
+      const [forms, responses] = await Promise.all([
         listFormsByCreator(scope.creatorDiscordId, pool, { includeAllForms: scope.includeAllForms }),
         listResponsesByCreator(scope.creatorDiscordId, pool, { includeAllForms: scope.includeAllForms }),
-        countResponsesByCreator(scope.creatorDiscordId, pool, { includeAllForms: scope.includeAllForms }),
       ]);
+      const pendingCount = responses.filter((response) => response.status === RESPONSE_STATUS.PENDING).length;
       const formMap = new Map(forms.map((form) => [form.id, form]));
       const filter = cleanText(req.query.statut, 20) || 'all';
 
       // `describeResponse` only decorates the status and the date, so the
       // Discord identity is resolved here in a single batch: the view reads
       // `username`, `displayName` and `avatarUrl`, which are never stored on
-      // the response row itself.
-      const identities = await fetchSiteUsersByIds(
-        responses.map((response) => response.applicantDiscordId),
-        pool,
-      );
+      // the response row itself. Creator identities for the global view are
+      // fetched in parallel with the applicants.
+      const [identities, creatorIdentities] = await Promise.all([
+        fetchSiteUsersByIds(responses.map((response) => response.applicantDiscordId), pool),
+        // On the global view the creator of each form is part of what the reviewer
+        // is looking at: without it, an answer accepted from the wrong form would
+        // be impossible to trace back.
+        scope.isAdmin
+          ? fetchSiteUsersByIds(forms.map((form) => form.creatorDiscordId), pool)
+          : Promise.resolve(new Map()),
+      ]);
 
       // Responses are grouped per form so the reviewer sees a per-form summary.
       const responsesByForm = new Map();
@@ -1909,13 +1914,6 @@ export function createResponsesRouter({
         if (!responsesByForm.has(response.formId)) responsesByForm.set(response.formId, []);
         responsesByForm.get(response.formId).push(response);
       }
-
-      // On the global view the creator of each form is part of what the reviewer
-      // is looking at: without it, an answer accepted from the wrong form would
-      // be impossible to trace back.
-      const creatorIdentities = scope.isAdmin
-        ? await fetchSiteUsersByIds(forms.map((form) => form.creatorDiscordId), pool)
-        : new Map();
 
       const entries = forms.map((form) => {
         const all = responsesByForm.get(form.id) || [];
@@ -2208,15 +2206,15 @@ export function createFormsAdminRouter({ pool, fetchFn } = {}) {
 
   router.get('/formulaires', async (req, res) => {
     try {
-      const forms = await listAllForms(pool);
       const scope = formsOwnerScope(req);
-      // One batched read for the whole page: the review inbox already does this
-      // for applicants, and a form list without creator names would be unusable.
-      const creators = await fetchSiteUsersByIds(forms.map((form) => form.creatorDiscordId), pool);
-      const [roleNames, statusCounts] = await Promise.all([
+      const [forms, roleNames, statusCounts] = await Promise.all([
+        listAllForms(pool),
         fetchGuildRoleNames({ fetchFn }),
         countFormsByStatus(pool),
       ]);
+      // One batched read for the whole page: the review inbox already does this
+      // for applicants, and a form list without creator names would be unusable.
+      const creators = await fetchSiteUsersByIds(forms.map((form) => form.creatorDiscordId), pool);
 
       res.render('forms-admin', {
         title: 'Administration des formulaires | Site-66',

@@ -876,7 +876,7 @@ test('web server /profile displays restricted message when target role is missin
     assert.equal(res.status, 200);
     const html = await res.text();
 
-    assert.match(html, /Sanctions non affichées/);
+    assert.match(html, /Réservé à la supervision/);
     assert.doesNotMatch(html, /href="\/members"/);
     assert.doesNotMatch(html, /Absence en vol sans préavis/);
   } finally {
@@ -1164,6 +1164,95 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
         }
         return [[{ Field: 'discord_id' }, { Field: 'created_at' }]];
       }
+      if (query.includes('COUNT(*) OVER()') && query.includes('AS target_discord_id')) {
+        const isServerScope = query.includes('`guild_id` = ?');
+        const rows = [];
+        if (query.includes("'strikes' AS source")) {
+          rows.push(isServerScope
+            ? {
+              source: 'strikes',
+              action_type: 'warn',
+              action_label: 'Avertissement',
+              severity: 'warning',
+              target_discord_id: 'warn-target',
+              moderator_discord_id: 'warn-moderator',
+              reason: 'Propos inappropriés',
+              event_at: new Date('2024-02-15T10:00:00Z'),
+              guild_id: '111111111111111111',
+              guild_name: 'Site-66',
+            }
+            : {
+              source: 'strikes',
+              action_type: 'warn',
+              action_label: 'Avertissement',
+              severity: 'warning',
+              target_discord_id: 'legacy-warn',
+              moderator_discord_id: 'legacy-moderator',
+              reason: 'Ancien avertissement',
+              event_at: new Date('2024-02-14T10:00:00Z'),
+              guild_id: null,
+              guild_name: null,
+            });
+        }
+        if (query.includes("'moderation_cases' AS source")) {
+          rows.push(isServerScope
+            ? {
+              source: 'moderation_cases',
+              action_type: 'case',
+              action_label: 'Exclusion',
+              severity: 'warning',
+              target_discord_id: 'case-target',
+              moderator_discord_id: 'case-moderator',
+              reason: 'Exclusion temporaire',
+              event_at: new Date('2024-02-17T09:00:00Z'),
+              guild_id: '111111111111111111',
+              guild_name: 'Site-66',
+            }
+            : {
+              source: 'moderation_cases',
+              action_type: 'case',
+              action_label: 'Expulsion',
+              severity: 'danger',
+              target_discord_id: 'legacy-case',
+              moderator_discord_id: 'legacy-case-moderator',
+              reason: 'Ancienne expulsion',
+              event_at: new Date('2024-02-13T09:00:00Z'),
+              guild_id: null,
+              guild_name: null,
+            });
+        }
+        if (query.includes("'moderation_bans' AS source")) {
+          rows.push(isServerScope
+            ? {
+              source: 'moderation_bans',
+              action_type: 'ban',
+              action_label: 'Bannissement',
+              severity: 'danger',
+              target_discord_id: 'ban-target',
+              moderator_discord_id: null,
+              reason: null,
+              event_at: new Date('2024-02-16T12:00:00Z'),
+              guild_id: '111111111111111111',
+              guild_name: 'Site-66',
+            }
+            : {
+              source: 'moderation_bans',
+              action_type: 'ban',
+              action_label: 'Bannissement',
+              severity: 'danger',
+              target_discord_id: 'legacy-ban',
+              moderator_discord_id: null,
+              reason: null,
+              event_at: new Date('2024-02-12T12:00:00Z'),
+              guild_id: null,
+              guild_name: null,
+            });
+        }
+        rows.sort((a, b) => b.event_at - a.event_at || a.source.localeCompare(b.source));
+        const limit = Number(params.at(-2) || 50);
+        const offset = Number(params.at(-1) || 0);
+        return [rows.slice(offset, offset + limit).map((row) => ({ ...row, total_count: rows.length }))];
+      }
       if (query.includes('`strikes`')) {
         if (query.includes('`guild_id` = ?')) {
           return [[{
@@ -1253,11 +1342,14 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
     const pageRes = await fetch(`${base}/administration/bot?serveur=111111111111111111`, { headers });
     const html = await pageRes.text();
     assert.equal(pageRes.status, 200);
-    assert.match(html, /Avertissements, cas de modération et bannissements enregistrés pour ce serveur/);
+    assert.match(html, /Journal de modération/);
+    assert.match(html, /Avertissements, cas et bannissements/);
+    assert.match(html, /data-row bot-log-row/);
     assert.match(html, /warn-target/);
     assert.match(html, /case-target/);
     assert.match(html, /ban-target/);
     assert.match(html, /Journaux généraux/);
+    assert.doesNotMatch(html, /Espace de travail|Les anciens enregistrements sans serveur/);
     assert.equal(html.includes('bot-token'), false);
 
     const guildsRes = await fetch(`${base}/administration/bot/api/serveurs`, { headers });
