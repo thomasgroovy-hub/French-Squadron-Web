@@ -28,6 +28,7 @@ import { createFormsAdminRouter, createFormsRouter, createResponsesRouter } from
 import { createDocumentationRouter } from './documentation.js';
 import { hasBotAdminRole, requireBotAdminRole } from '../auth/guards.js';
 import { getDatabasePool } from '../database.js';
+import { siteTexts as t } from '../texts.js';
 
 const BOT_ADMIN_PATH = '/administration/bot';
 const BOT_GENERAL_SCOPE_ID = 'general';
@@ -609,7 +610,7 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
   router.get('/', async (req, res) => {
     if (!req.session?.user) {
       return res.render('dashboard', {
-        title: 'Accueil | Site-66',
+        title: t.titles.home,
         isConnected: false,
       });
     }
@@ -617,15 +618,15 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       const user = req.session.user;
       const roblox = await getLinkedRobloxData(user.id, { pool, sitePool, fetchFn });
       return res.render('dashboard', {
-        title: 'Accueil | Site-66',
+        title: t.titles.home,
         isConnected: true,
         roblox,
       });
     } catch (error) {
       console.error('[WebRoutes] Error rendering dashboard:', error);
       return res.status(500).render('error', {
-        title: 'Erreur lors du chargement de l’accueil',
-        message: 'Impossible de charger les informations du compte. Veuillez réessayer plus tard.',
+        title: t.errors.homeLoadTitle,
+        message: t.errors.homeLoad,
       });
     }
   });
@@ -634,24 +635,24 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     try {
       const profile = await buildProfileData(req, req.session.user, req.memberData);
       res.render('profile-detail', {
-        title: 'Mon Profil | Site-66',
+        title: t.titles.profile,
         ...profile,
       });
     } catch (error) {
       console.error('[WebRoutes] Error rendering profile:', error);
       res.status(500).render('error', {
-        title: 'Erreur lors du chargement du profil',
-        message: 'Impossible de charger l’ensemble des informations du profil. Veuillez réessayer plus tard.',
+        title: t.errors.profileLoadTitle,
+        message: t.errors.profileLoad,
       });
     }
   });
 
   router.get('/terms', (req, res) => {
-    res.render('terms', { title: 'Conditions Générales d’Utilisation' });
+    res.render('terms', { title: t.titles.terms });
   });
 
   router.get('/privacy', (req, res) => {
-    res.render('privacy', { title: 'Politique de Confidentialité' });
+    res.render('privacy', { title: t.titles.privacy });
   });
 
   // « Candidatures » is open to any connected member; « Réponses » requires the
@@ -702,14 +703,14 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     const resolved = resolveBotScope(req.query.serveur, guildResult.guilds, config.guildId ?? webConfig.guildId);
     if (!resolved.scope) {
       return res.status(resolved.status).render('error', {
-        title: 'Serveur introuvable',
+        title: t.errors.serverNotFound,
         message: resolved.error,
       });
     }
 
     const logData = await buildBotLogData(resolveDbPool(pool), resolved.scope, req.query);
     res.render('bot-admin', {
-      title: 'Administration du bot | Site-66',
+      title: t.titles.botAdmin,
       guilds: guildResult.guilds,
       configuredGuildId: config.guildId ?? webConfig.guildId,
       selectedScope: resolved.scope,
@@ -746,15 +747,15 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
         }
       }));
       res.render('members', {
-        title: 'Supervision | Site-66',
+        title: t.titles.supervision,
         users,
         search,
       });
     } catch (error) {
       console.error('[WebRoutes] Error loading member directory:', error);
       res.status(500).render('error', {
-        title: 'Erreur lors du chargement des membres',
-        message: 'Impossible de charger la liste des membres. Veuillez réessayer plus tard.',
+        title: t.errors.membersLoadTitle,
+        message: t.errors.membersLoad,
       });
     }
   });
@@ -764,8 +765,8 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       const targetUserId = req.params.discordUserId;
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(targetUserId)) {
         return res.status(404).render('error', {
-          title: 'Membre introuvable',
-          message: 'Aucun lien Roblox-Discord trouvé pour ce compte.',
+          title: t.errors.memberNotFoundTitle,
+          message: t.errors.memberNotFound,
         });
       }
       const prefetch = createProfilePrefetch(req, targetUserId, { includeSanctions: true });
@@ -776,8 +777,8 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       ]);
       if (!member) {
         return res.status(404).render('error', {
-          title: 'Membre introuvable',
-          message: 'Aucun lien Roblox-Discord trouvé pour ce compte.',
+          title: t.errors.memberNotFoundTitle,
+          message: t.errors.memberNotFound,
         });
       }
       const targetUser = {
@@ -802,8 +803,8 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     } catch (error) {
       console.error('[WebRoutes] Error rendering supervised profile:', error);
       res.status(500).render('error', {
-        title: 'Erreur lors du chargement du profil',
-        message: 'Impossible de charger la fiche de ce membre. Veuillez réessayer plus tard.',
+        title: t.errors.profileLoadTitle,
+        message: t.errors.profileMemberLoad,
       });
     }
   });
@@ -816,7 +817,7 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
   async function handleStrikeAction(req, res, action) {
     const target = req.params.discordUserId;
     const view = {
-      title: 'Sanctions | Site-66',
+      title: t.titles.sanctions,
       error: null,
       notice: null,
     };
@@ -826,7 +827,7 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       view.error = STRIKE_ERROR_MESSAGES[result.error] || STRIKE_ERROR_MESSAGES['insert-failed'];
       return res.status(result.error === 'not-found' ? 404 : 400).render('error', {
         ...view,
-        title: 'Action impossible',
+        title: t.errors.actionImpossible,
         message: view.error,
       });
     }

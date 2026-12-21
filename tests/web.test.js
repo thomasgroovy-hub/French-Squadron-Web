@@ -262,7 +262,7 @@ test('createStrike records the source guild when provided', async () => {
     moderatorId: STRIKE_MODERATOR,
     reason: '  Harcèlement en vocal  ',
     guildId: '111111111111111111',
-    guildName: '  Site-66  ',
+    guildName: '  Zone-66  ',
   }, mockPool);
 
   assert.equal(result.ok, true);
@@ -272,7 +272,7 @@ test('createStrike records the source guild when provided', async () => {
     STRIKE_MODERATOR,
     'Harcèlement en vocal',
     '111111111111111111',
-    'Site-66',
+    'Zone-66',
   ]);
 });
 
@@ -568,7 +568,7 @@ test('web server renders home page with Discord login link', async () => {
     const res = await fetch(`http://localhost:${port}/`);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.match(html, /Site-66/);
+    assert.match(html, /Zone-66/);
     assert.match(html, /Connexion Discord/);
     assert.match(html, /\/auth\/discord/);
     // Candidatures and Documentation are live tabs now, no "Bientôt" placeholder.
@@ -1179,7 +1179,7 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
               reason: 'Propos inappropriés',
               event_at: new Date('2024-02-15T10:00:00Z'),
               guild_id: '111111111111111111',
-              guild_name: 'Site-66',
+              guild_name: 'Zone-66',
             }
             : {
               source: 'strikes',
@@ -1206,7 +1206,7 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
               reason: 'Exclusion temporaire',
               event_at: new Date('2024-02-17T09:00:00Z'),
               guild_id: '111111111111111111',
-              guild_name: 'Site-66',
+              guild_name: 'Zone-66',
             }
             : {
               source: 'moderation_cases',
@@ -1233,7 +1233,7 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
               reason: null,
               event_at: new Date('2024-02-16T12:00:00Z'),
               guild_id: '111111111111111111',
-              guild_name: 'Site-66',
+              guild_name: 'Zone-66',
             }
             : {
               source: 'moderation_bans',
@@ -1260,7 +1260,7 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
             moderator_discord_id: 'warn-moderator',
             raison: 'Propos inappropriés',
             guild_id: '111111111111111111',
-            guild_name: 'Site-66',
+            guild_name: 'Zone-66',
             created_at: new Date('2024-02-15T10:00:00Z'),
           }]];
         }
@@ -1284,7 +1284,7 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
             moderator_discord_id: 'case-moderator',
             raison: 'Exclusion temporaire',
             guild_id: '111111111111111111',
-            guild_name: 'Site-66',
+            guild_name: 'Zone-66',
             created_at: new Date('2024-02-17T09:00:00Z'),
           }]];
         }
@@ -1302,10 +1302,10 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
         return [[]];
       }
       if (query.includes('`moderation_bans`')) {
-        if (params[0] === 'Site-66') {
+        if (params[0] === 'Zone-66') {
           return [[{
             discord_id: 'ban-target',
-            guild_name: 'Site-66',
+            guild_name: 'Zone-66',
             banned_at: new Date('2024-02-16T12:00:00Z'),
           }]];
         }
@@ -1324,7 +1324,7 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
         ok: true,
         status: 200,
         json: async () => [
-          { id: '111111111111111111', name: 'Site-66', icon: null, approximate_member_count: 120 },
+          { id: '111111111111111111', name: 'Zone-66', icon: null, approximate_member_count: 120 },
           { id: '222222222222222222', name: 'Alliés', icon: 'icon-hash', approximate_member_count: 9 },
         ],
       };
@@ -1385,12 +1385,12 @@ test('the bot admin API separates source-tagged sanctions from unscoped moderati
     const serverWarning = serverPayload.entries.find((entry) => entry.actionType === 'warn');
     assert.equal(serverWarning.targetDiscordId, 'warn-target');
     assert.equal(serverWarning.guildId, '111111111111111111');
-    assert.equal(serverWarning.guildName, 'Site-66');
+    assert.equal(serverWarning.guildName, 'Zone-66');
     const serverCase = serverPayload.entries.find((entry) => entry.actionType === 'case');
     assert.equal(serverCase.targetDiscordId, 'case-target');
     assert.equal(serverCase.actionLabel, 'Exclusion');
     assert.equal(serverCase.guildId, '111111111111111111');
-    assert.equal(serverCase.guildName, 'Site-66');
+    assert.equal(serverCase.guildName, 'Zone-66');
 
     const invalidRes = await fetch(`${base}/administration/bot/api/journaux?serveur=999999999999999999`, { headers });
     const invalidPayload = await invalidRes.json();

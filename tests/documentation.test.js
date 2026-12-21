@@ -15,6 +15,7 @@ import { promisify } from 'node:util';
 import ejs from 'ejs';
 import { createApp } from '../src/server.js';
 import { webConfig } from '../src/config.js';
+import { siteTexts } from '../src/texts.js';
 
 const run = promisify(execFile);
 const projectRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,7 +125,7 @@ test('une carte sans URL reste lisible, mais n’est plus un lien', () => {
     { key: 'ethics', title: 'Charte éthique', description: 'Texte.', url: '/' },
     { key: 'discord', title: 'Discord', description: 'Serveur.', url: '' },
   ];
-  const html = ejs.render(fs.readFileSync(filename, 'utf8'), { cards }, { filename });
+  const html = ejs.render(fs.readFileSync(filename, 'utf8'), { cards, t: siteTexts }, { filename });
 
   assert.match(html, /<a class="card shortcut" href="\/" target="_blank" rel="noopener noreferrer">/);
   assert.match(html, /<a class="card shortcut" aria-disabled="true">/);
@@ -140,7 +141,7 @@ test('les descriptions et titres sont échappés, jamais rendus comme du balisag
     description: '"><script>alert(1)</script>',
     url: 'https://example.test/?a=1&b=2',
   }];
-  const html = ejs.render(fs.readFileSync(filename, 'utf8'), { cards }, { filename });
+  const html = ejs.render(fs.readFileSync(filename, 'utf8'), { cards, t: siteTexts }, { filename });
 
   assert.doesNotMatch(html, /<img src=x/);
   assert.doesNotMatch(html, /<script>/);

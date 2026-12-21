@@ -24,7 +24,7 @@ index 4bc0abb..e47d86f 100644
 
 +  router.get('/administration/bot', requireAuth, requireBotAdminRole, (req, res) => {
 +    res.render('bot-admin', {
-+      title: 'Configuration du bot | Site-66',
++      title: 'Configuration du bot | Zone-66',
 +    });
 +  });
 +

@@ -14,6 +14,7 @@ import { createRateLimiter, clientKey } from './security/rate-limit.js';
 import { getDatabasePool, getSiteDatabasePool, findMissingEnv } from './database.js';
 import { renderDiscordInline, renderDiscordMarkdown, stripDiscordMarkdown } from './utils/discord-markdown.js';
 import { printVersionBanner, SITE_VERSION } from './version.js';
+import { siteTexts } from './texts.js';
 
 const SITE_DATABASE_VARS = ['SITE_MYSQL_HOST', 'SITE_MYSQL_USER', 'SITE_MYSQL_PASSWORD', 'SITE_MYSQL_DATABASE'];
 
@@ -54,6 +55,7 @@ export function createApp({ pool, sitePool, fetchFn, config = webConfig } = {}) 
   app.locals.stripDiscordMarkdown = stripDiscordMarkdown;
   // Shown in the footer: a user reporting a bug can name the build they see.
   app.locals.siteVersion = SITE_VERSION;
+  app.locals.t = siteTexts;
 
   // Security headers first: every response, including static assets, gets the
   // policy and the CSP nonce stored in res.locals for the views.

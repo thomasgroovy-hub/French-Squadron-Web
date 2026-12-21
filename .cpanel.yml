@@ -2,6 +2,6 @@
 ---
 deployment:
   tasks:
-    - /bin/mkdir -p /home/zonecom/repositories/French-Squadron-Web/tmp
-    - /usr/bin/touch /home/zonecom/repositories/French-Squadron-Web/tmp/restart.txt
+    - /bin/mkdir -p /home/zonecom/repositories/Zone-66-Web/tmp
+    - /usr/bin/touch /home/zonecom/repositories/Zone-66-Web/tmp/restart.txt
 # Trigger application restart

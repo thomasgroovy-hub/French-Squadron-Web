@@ -7,6 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderDiscordMarkdown } from '../src/utils/discord-markdown.js';
 import { webConfig } from '../src/config.js';
+import { siteTexts } from '../src/texts.js';
+import { renderDiscordInline } from '../src/utils/discord-markdown.js';
+import { SITE_VERSION } from '../src/version.js';
 
 const viewsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'views');
 const layout = fs.readFileSync(path.join(viewsDir, 'layout.ejs'), 'utf8');
@@ -17,8 +20,8 @@ const base = {
   isStaff: false,
   isFormManager: true,
   webConfig: { discordUrl: webConfig.discordUrl },
-  // Published by sessionMiddleware/securityHeaders on every real request;
-  // mirrored here so direct EJS renders see the same variables.
+  siteVersion: SITE_VERSION,
+  t: siteTexts,
   csrfToken: 'test-csrf-token',
   cspNonce: 'test-nonce',
 };
@@ -61,20 +64,15 @@ const docCards = [
   { key: 'discord', title: 'Discord', description: 'Serveur Discord de la Fondation.', url: 'https://discord.gg/test-invitation' },
 ];
 
-/** Renders a view inside the real layout, the way `server.js` does. */
 function renderPage(view, data) {
   const filename = path.join(viewsDir, `${view}.ejs`);
   const body = renderView(view, data);
-  return ejs.render(layout, { ...data, body }, { filename: path.join(viewsDir, 'layout.ejs') });
+  return ejs.render(layout, { ...base, ...data, body }, { filename: path.join(viewsDir, 'layout.ejs') });
 }
 
-/** Renders a view on its own, without the layout. Structural assertions use this so
- *  they can't accidentally match the shared CSS/JS shipped in `<head>`. */
 function renderView(view, data) {
   const filename = path.join(viewsDir, `${view}.ejs`);
-  // server.js publishes the markdown helper on app.locals; mirror that here so
-  // the views are exercised with the real renderer, not a stub.
-  return ejs.render(fs.readFileSync(filename, 'utf8'), { renderDiscordMarkdown, ...data }, { filename });
+  return ejs.render(fs.readFileSync(filename, 'utf8'), { ...base, renderDiscordMarkdown, renderDiscordInline, ...data }, { filename });
 }
 
 const pages = {
@@ -201,7 +199,7 @@ test('the footer links out to Discord and Roblox, from the server configuration'
 
   // Une seule source d'URL Discord : celle de la configuration, pas une adresse
   // écrite en dur dans la vue.
-  assert.match(layout, /<a href="<%= webConfig\?\.discordUrl \|\| '#' %>" target="_blank" rel="noopener noreferrer">Discord<\/a>/);
+  assert.match(layout, /<a href="<%= webConfig\?\.discordUrl \|\| '#' %>" target="_blank" rel="noopener noreferrer"><%= t\.footer\.discord %><\/a>/);
   assert.ok(html.includes(`<a href="${webConfig.discordUrl}" target="_blank" rel="noopener noreferrer">Discord</a>`));
   // Le lien Roblox est un placeholder : le TODO doit survivre dans la vue.
   // Un commentaire EJS disparaît au rendu, on le cherche donc dans le source.

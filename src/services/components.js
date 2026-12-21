@@ -1,7 +1,7 @@
 /**
  * Constructeurs de messages Discord (Components V2).
  *
- * Copie de `src/components.js` du bot (French-Squadron-Utilities), allégée des
+ * Copie de `src/components.js` du bot (Zone-66-Utilities), allégée des
  * éléments propres au bot (`createPermadeathNotificationEmbed`,
  * `createV2EphemeralError`) : le portail n'a besoin que des briques de mise en
  * forme pour que le message direct envoyé depuis le site soit exactement le

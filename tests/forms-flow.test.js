@@ -148,7 +148,7 @@ test('parcours complet : créer, publier, remplir, puis accepter une candidature
     // 1. Création avec deux questions.
     const created = await app.post('/candidatures', {
       title: 'Recrutement pilote FSU',
-      description: 'Poste de pilote sur la ligne French Squadron.',
+      description: 'Poste de pilote sur la ligne Zone-66.',
       granted_role_id: '',
       'question_id[]': ['', ''],
       'question_label[]': ['Pourquoi rejoignez-vous la FSU ?', 'Disponibilités weekly'],

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#09090B" id="theme-color-meta">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <title><%= typeof title !== 'undefined' ? title : 'Site-66' %></title>
+  <title><%= typeof title !== 'undefined' ? title : t.brand %></title>
   <script>
     /* Applique le thème avant le premier rendu : sans ce script, une page
        sombre clignoterait en clair le temps que laheet de style soit analysée. */
@@ -197,7 +197,7 @@
     .nav-mark { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-main); background: var(--bg-pill); font-size: 0.76rem; }
     .nav-start, .nav-tabs, .nav-user { display: flex; align-items: center; }
     .nav-start { gap: 1.6rem; min-width: 0; }
-    .nav-tabs { gap: 0.2rem; }
+    .nav-tabs { gap: 0.2rem; flex-wrap: wrap; }
     .nav-tab { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.8rem; border: 1px solid transparent; border-radius: 7px; color: var(--text-muted); font-size: 0.87rem; white-space: nowrap; transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease; }
     .nav-tab:hover, .nav-tab.is-active { color: var(--text-main); background: var(--bg-pill); border-color: var(--border); text-decoration: none; }
     .nav-tab.is-active { box-shadow: inset 0 -2px var(--accent); }
@@ -719,26 +719,26 @@
   <nav class="navbar">
     <div class="nav-start">
       <a href="/" class="nav-brand">
-        <span class="nav-mark">S66</span>
-        <span>Site-66</span>
+        <span class="nav-mark">Z66</span>
+        <span><%= t.brand %></span>
       </a>
       <div class="nav-tabs" aria-label="Navigation principale">
-        <a href="/" class="nav-tab <%= currentPath === '/' ? 'is-active' : '' %>">Accueil</a>
-        <a href="/profile" class="nav-tab <%= currentPath === '/profile' ? 'is-active' : '' %>">Profil</a>
-        <a href="/candidatures" class="nav-tab <%= currentPath.startsWith('/candidatures') ? 'is-active' : '' %>">Candidatures</a>
+        <a href="/" class="nav-tab <%= currentPath === '/' ? 'is-active' : '' %>"><%= t.nav.home %></a>
+        <a href="/profile" class="nav-tab <%= currentPath === '/profile' ? 'is-active' : '' %>"><%= t.nav.profile %></a>
+        <a href="/candidatures" class="nav-tab <%= currentPath.startsWith('/candidatures') ? 'is-active' : '' %>"><%= t.nav.applications %></a>
         <% if (typeof isFormManager !== 'undefined' && isFormManager) { %>
-          <a href="/reponses" class="nav-tab <%= currentPath.startsWith('/reponses') ? 'is-active' : '' %>">Réponses</a>
+          <a href="/reponses" class="nav-tab <%= currentPath.startsWith('/reponses') ? 'is-active' : '' %>"><%= t.nav.responses %></a>
         <% } %>
         <%# Onglet de supervision des formulaires : réservé aux rôles
             d'administration, qui voient tous les formulaires du site. %>
         <% if (typeof isFormsAdmin !== 'undefined' && isFormsAdmin) { %>
-          <a href="/administration/formulaires" class="nav-tab <%= currentPath === '/administration/formulaires' ? 'is-active' : '' %>">Administration (Formulaires)</a>
+          <a href="/administration/formulaires" class="nav-tab <%= currentPath === '/administration/formulaires' ? 'is-active' : '' %>"><%= t.nav.formsAdmin %></a>
         <% } %>
         <% if (typeof isBotAdmin !== 'undefined' && isBotAdmin) { %>
-          <a href="/administration/bot" class="nav-tab <%= currentPath === '/administration/bot' ? 'is-active' : '' %>">Administration</a>
+          <a href="/administration/bot" class="nav-tab <%= currentPath === '/administration/bot' ? 'is-active' : '' %>"><%= t.nav.botAdmin %></a>
         <% } %>
         <% if ((typeof isMemberManagement !== 'undefined' && isMemberManagement) || (typeof canManageStrikes !== 'undefined' && canManageStrikes)) { %>
-          <a href="/members" class="nav-tab <%= currentPath.startsWith('/members') ? 'is-active' : '' %>">Supervision</a>
+          <a href="/members" class="nav-tab <%= currentPath.startsWith('/members') ? 'is-active' : '' %>"><%= t.nav.supervision %></a>
         <% } %>
       </div>
     </div>
@@ -750,13 +750,13 @@
           <% } %>
           <span><%= currentUser.globalName || currentUser.username %></span>
         </div>
-        <a href="/auth/logout" class="btn btn-outline btn-sm">Déconnexion</a>
+        <a href="/auth/logout" class="btn btn-outline btn-sm"><%= t.nav.logout %></a>
       <% } else { %>
         <a href="/auth/discord" class="btn btn-discord btn-sm">
-          Connexion Discord
+          <%= t.nav.login %>
         </a>
       <% } %>
-      <button id="theme-toggle" class="btn btn-outline btn-sm" type="button" aria-label="Basculer entre le mode sombre et le mode clair" title="Basculer le thème">
+      <button id="theme-toggle" class="btn btn-outline btn-sm" type="button" aria-label="<%= t.nav.themeAria %>" title="<%= t.nav.themeTitle %>">
         <span class="theme-icon-sun" aria-hidden="true">☀️</span>
         <span class="theme-icon-moon" aria-hidden="true">🌙</span>
       </button>
@@ -772,12 +772,12 @@
         que le copyright reste centré sans calcul de marge. Le copyright et les
         liens partagent la colonne du milieu, comme une seule ligne centrée. %>
     <span aria-hidden="true"></span>
-    <span>Site-66 &copy; <%= new Date().getFullYear() %> · <a href="/terms">Conditions d’utilisation</a> · <a href="/privacy">Confidentialité</a>
+    <span><%= t.brand %> &copy; <%= new Date().getFullYear() %> · <a href="/terms"><%= t.footer.terms %></a> · <a href="/privacy"><%= t.footer.privacy %></a>
       <%# L'URL Discord vient de la configuration serveur (DISCORD_URL). Sans
           variable définie, on retombe sur un lien inerte plutôt que cassé. %>
-      · <a href="<%= webConfig?.discordUrl || '#' %>" target="_blank" rel="noopener noreferrer">Discord</a>
+      · <a href="<%= webConfig?.discordUrl || '#' %>" target="_blank" rel="noopener noreferrer"><%= t.footer.discord %></a>
       <%# TODO: remplacer par l'URL du groupe Roblox %>
-      · <a href="#" target="_blank" rel="noopener noreferrer">Roblox</a>
+      · <a href="#" target="_blank" rel="noopener noreferrer"><%= t.footer.roblox %></a>
     </span>
     <span class="footer-version"><%= siteVersion %></span>
   </footer>
@@ -802,7 +802,7 @@
         }
         try { window.localStorage.setItem(STORAGE_KEY, resolved); } catch (error) {}
         toggle.setAttribute('aria-pressed', resolved === 'light' ? 'true' : 'false');
-        toggle.setAttribute('title', isRose() ? 'Quitter le thème rose' : 'Basculer le thème');
+        toggle.setAttribute('title', isRose() ? <%- JSON.stringify(t.nav.themeRoseTitle) %> : <%- JSON.stringify(t.nav.themeTitle) %>);
       }
 
       var stored = null;
@@ -861,14 +861,7 @@
       // Bornes en heure LOCALE du visiteur (0-23). Plusieurs formulations par
       // tranche, choisies au hasard à chaque chargement pour éviter la
       // monotonie, sans emoji ni tiret cadratin (cohérent avec le reste du site).
-      var BRACKETS = [
-        { start: 0, end: 5, greetings: ['Bonne nuit', 'Toujours par ici à cette heure', 'Bonsoir'] },
-        { start: 5, end: 12, greetings: ['Bonjour', 'Bon matin', 'Bonne journée'] },
-        { start: 12, end: 14, greetings: ['Bonjour', 'Bon appétit', 'Bonne pause déjeuner'] },
-        { start: 14, end: 18, greetings: ['Bonjour', 'Bon après-midi'] },
-        { start: 18, end: 22, greetings: ['Bonsoir', 'Bonne soirée'] },
-        { start: 22, end: 24, greetings: ['Bonsoir', 'Bonne nuit', 'Encore par ici à cette heure'] },
-      ];
+      var BRACKETS = <%- JSON.stringify(t.greetings) %>;
 
       var hour = new Date().getHours();
       var bracket = BRACKETS.find(function (b) { return hour >= b.start && hour < b.end; }) || BRACKETS[1];

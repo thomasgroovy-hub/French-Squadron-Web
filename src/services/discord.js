@@ -540,7 +540,7 @@ function createPermadeathDeathEmbed({ robloxUsername, eventId, context }) {
       ...(eventId ? [{ name: 'ID événement', value: `\`${eventId}\``, inline: true }] : []),
       ...(context ? [{ name: 'Contexte', value: context.slice(0, 1024) }] : []),
     ],
-    footer: { text: 'Site-66 · Système Permadeath' },
+    footer: { text: 'Zone-66 · Système Permadeath' },
     timestamp: new Date().toISOString(),
   };
 }

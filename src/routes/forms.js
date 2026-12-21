@@ -58,6 +58,7 @@ import {
   getVerifiedRobloxLink,
   RobloxGroupConfigurationError,
 } from '../services/roblox-group-ranks.js';
+import { siteTexts as t } from '../texts.js';
 
 const MAX_QUESTIONS = 20;
 const MAX_ANSWER_LENGTH = 4000;
@@ -597,7 +598,7 @@ export async function parseGoogleForm({ fetchFn = fetch, url } = {}) {
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetchFn(target.href, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FPCS-Site-66/1.0)' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FPCS-Zone-66/1.0)' },
       signal: controller.signal,
     });
     if (!response.ok) {
@@ -623,7 +624,7 @@ export async function parseGoogleForm({ fetchFn = fetch, url } = {}) {
     }
   } catch (error) {
     const reason = controller.signal.aborted ? 'délai dépassé' : error.message;
-    return { error: `Impossible de joindre Google Forms (${reason}). Réessayez dans un instant.` };
+    return { error: t.errors.googleFetch(reason) };
   } finally {
     clearTimeout(timeout);
   }
@@ -637,7 +638,7 @@ export async function parseGoogleForm({ fetchFn = fetch, url } = {}) {
 
   const { title, description, questions } = normalizeGoogleFormQuestions(loadData);
   if (!questions.length) {
-    return { error: 'Aucune question lisible dans ce Google Form. Le formulaire est peut-être vide.' };
+    return { error: t.errors.googleNoQuestions };
   }
 
   return {
@@ -1109,7 +1110,7 @@ export function createFormsRouter({
     const [grantable, all] = await Promise.all([loadGrantableRoles(fetchFn), loadAllRoles(fetchFn)]);
     if (parsed.error) {
       return res.status(400).render('form-builder', {
-        title: 'Nouveau formulaire | Candidatures',
+        title: t.titles.newForm,
         form: withPages(emptyDraftForm()),
         grantableRoles: grantable.roles,
         rolesLoadError: grantable.error,
@@ -1125,7 +1126,7 @@ export function createFormsRouter({
     }
 
     return res.status(200).render('form-builder', {
-      title: 'Nouveau formulaire | Candidatures',
+      title: t.titles.newForm,
       form: withPages({
         id: null,
         title: parsed.title,
@@ -1175,7 +1176,7 @@ export function createFormsRouter({
       const isFormManager = canManageForms(req.memberData);
 
       res.render('forms', {
-        title: 'Candidatures | Site-66',
+        title: t.titles.applications,
         forms,
         ownForms: isFormManager ? ownForms.map(describeForm) : [],
         isFormManager,
@@ -1197,8 +1198,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error loading forms:', error);
       res.status(500).render('error', {
-        title: 'Erreur lors du chargement des candidatures',
-        message: 'Impossible de charger les formulaires. Veuillez réessayer plus tard.',
+        title: t.errors.applicationsLoadTitle,
+        message: t.errors.formsLoad,
       });
     }
   });
@@ -1209,7 +1210,7 @@ export function createFormsRouter({
       const form = await getFormById(formId, pool);
       if (!form || form.status !== FORM_STATUS.OPEN) {
         return res.status(404).render('error', {
-          title: 'Formulaire indisponible',
+          title: t.errors.formUnavailable,
           message: 'Ce formulaire n’est pas ouvert aux candidatures.',
         });
       }
@@ -1219,7 +1220,7 @@ export function createFormsRouter({
       // rejoué ou posté à la main s'arrête ici.
       if (!meetsRequiredRole(req.memberData, form.requiredRoleId)) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: REQUIRED_ROLE_DENIED_MESSAGE,
         });
       }
@@ -1338,8 +1339,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error submitting form response:', error);
       return res.status(500).render('error', {
-        title: 'Erreur lors de l’envoi',
-        message: 'Impossible d’enregistrer votre candidature. Veuillez réessayer plus tard.',
+        title: t.errors.sendTitle,
+        message: t.errors.applicationSave,
       });
     }
   });
@@ -1351,7 +1352,7 @@ export function createFormsRouter({
       await ensureFormsTables(pool);
       const [grantable, all] = await Promise.all([loadGrantableRoles(fetchFn), loadAllRoles(fetchFn)]);
       res.render('form-builder', {
-        title: 'Nouveau formulaire | Candidatures',
+        title: t.titles.newForm,
         form: withPages(emptyDraftForm()),
         grantableRoles: grantable.roles,
         rolesLoadError: grantable.error,
@@ -1367,7 +1368,7 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error loading form builder:', error);
       res.status(500).render('error', {
-        title: 'Erreur',
+        title: t.errors.generic,
         message: 'Le créateur de formulaires est momentanément indisponible.',
       });
     }
@@ -1386,7 +1387,7 @@ export function createFormsRouter({
     const renderBuilder = async (error) => {
       const [grantable, all] = await Promise.all([loadGrantableRoles(fetchFn), loadAllRoles(fetchFn)]);
       return res.status(error ? 400 : 200).render('form-builder', {
-        title: 'Nouveau formulaire | Candidatures',
+        title: t.titles.newForm,
         form: withPages({
           id: null,
           title,
@@ -1444,8 +1445,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error creating form:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de créer le formulaire. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.formCreate,
       });
     }
   });
@@ -1456,7 +1457,7 @@ export function createFormsRouter({
       const form = await getFormById(formId, pool);
       if (!form) {
         return res.status(404).render('error', {
-          title: 'Formulaire introuvable',
+          title: t.errors.formNotFound,
           message: 'Ce formulaire n’existe pas ou a été supprimé.',
         });
       }
@@ -1507,7 +1508,7 @@ export function createFormsRouter({
 
       if (form.status !== FORM_STATUS.OPEN) {
         return res.status(404).render('error', {
-          title: 'Formulaire indisponible',
+          title: t.errors.formUnavailable,
           message: 'Ce formulaire n’est pas ouvert aux candidatures.',
         });
       }
@@ -1518,7 +1519,7 @@ export function createFormsRouter({
       // Discord, jamais par la requête.
       if (!meetsRequiredRole(req.memberData, form.requiredRoleId)) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: REQUIRED_ROLE_DENIED_MESSAGE,
         });
       }
@@ -1564,8 +1565,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error loading form:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de charger ce formulaire. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.formLoad,
       });
     }
   });
@@ -1587,13 +1588,13 @@ export function createFormsRouter({
       const form = await getFormById(formId, pool);
       if (!form) {
         return res.status(404).render('error', {
-          title: 'Formulaire introuvable',
+          title: t.errors.formNotFound,
           message: 'Ce formulaire n’existe pas ou a été supprimé.',
         });
       }
       if (!canManageForm(req, form)) {
         return res.status(403).render('error', {
-          title: 'Aperçu réservé',
+          title: t.errors.previewDenied,
           message: 'Seuls le créateur du formulaire et les rôles d’administration peuvent le prévisualiser.',
         });
       }
@@ -1626,8 +1627,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error loading the form preview:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible d’afficher l’aperçu de ce formulaire.',
+        title: t.errors.generic,
+        message: t.errors.formPreview,
       });
     }
   });
@@ -1639,7 +1640,7 @@ export function createFormsRouter({
       const existing = await getFormById(formId, pool);
       if (!existing || !canManageForm(req, existing)) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: 'Seul le créateur de ce formulaire peut le gérer.',
         });
       }
@@ -1729,8 +1730,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error updating form:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible d’enregistrer le formulaire. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.formSave,
       });
     }
   });
@@ -1761,13 +1762,13 @@ export function createFormsRouter({
       const form = await getFormById(formId, pool);
       if (!form || !canManageForm(req, form)) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: 'Seul le créateur de ce formulaire peut le publier.',
         });
       }
       if (!form.questions.length) {
         return res.status(400).render('error', {
-          title: 'Publication impossible',
+          title: t.errors.publicationImpossible,
           message: 'Ajoutez au moins une question avant de publier ce formulaire.',
         });
       }
@@ -1783,7 +1784,7 @@ export function createFormsRouter({
         );
       if (cooldown > 0) {
         return res.status(429).render('error', {
-          title: 'Publication limitée',
+          title: t.errors.publicationLimited,
           message: `Vous pouvez publier un nouveau formulaire dans ${cooldown} minute${cooldown > 1 ? 's' : ''}.`,
         });
       }
@@ -1799,8 +1800,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error publishing form:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de publier le formulaire. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.formPublish,
       });
     }
   });
@@ -1812,7 +1813,7 @@ export function createFormsRouter({
       const form = await getFormById(formId, pool);
       if (!form || !canManageForm(req, form)) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: 'Seul le créateur de ce formulaire peut le fermer.',
         });
       }
@@ -1827,8 +1828,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error closing form:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de fermer le formulaire. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.formClose,
       });
     }
   });
@@ -1840,7 +1841,7 @@ export function createFormsRouter({
       const form = await getFormById(formId, pool);
       if (!form || !canManageForm(req, form)) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: 'Seul le créateur de ce formulaire peut le supprimer.',
         });
       }
@@ -1849,7 +1850,7 @@ export function createFormsRouter({
       });
       if (!removed) {
         return res.status(403).render('error', {
-          title: 'Accès réservé',
+          title: t.errors.accessDenied,
           message: 'Seul le créateur de ce formulaire peut le supprimer.',
         });
       }
@@ -1857,8 +1858,8 @@ export function createFormsRouter({
     } catch (error) {
       console.error('[WebRoutes] Error deleting form:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de supprimer le formulaire. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.formDelete,
       });
     }
   });
@@ -1945,7 +1946,7 @@ export function createResponsesRouter({
       });
 
       res.render('responses', {
-        title: 'Réponses | Site-66',
+        title: t.titles.responses,
         entries,
         pendingCount,
         filter,
@@ -1954,8 +1955,8 @@ export function createResponsesRouter({
     } catch (error) {
       console.error('[WebRoutes] Error loading responses:', error);
       res.status(500).render('error', {
-        title: 'Erreur lors du chargement des réponses',
-        message: 'Impossible de charger les candidatures reçues. Veuillez réessayer plus tard.',
+        title: t.errors.responsesLoadTitle,
+        message: t.errors.applicationsLoad,
       });
     }
   });
@@ -1971,7 +1972,7 @@ export function createResponsesRouter({
       );
       if (!response) {
         return res.status(404).render('error', {
-          title: 'Candidature introuvable',
+          title: t.errors.applicationNotFound,
           message: 'Cette candidature n’existe pas ou n’appartient pas à l’un de vos formulaires.',
         });
       }
@@ -2012,8 +2013,8 @@ export function createResponsesRouter({
     } catch (error) {
       console.error('[WebRoutes] Error loading response detail:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de charger cette candidature. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.applicationLoad,
       });
     }
   });
@@ -2023,7 +2024,7 @@ export function createResponsesRouter({
     const decision = DECISIONS[cleanText(req.params.decision, 20)];
     if (!decision) {
       return res.status(404).render('error', {
-        title: 'Décision inconnue',
+        title: t.errors.unknownDecision,
         message: 'Cette action de traitement est inconnue.',
       });
     }
@@ -2038,13 +2039,13 @@ export function createResponsesRouter({
     });
     if (!response) {
       return res.status(404).render('error', {
-        title: 'Candidature introuvable',
+        title: t.errors.applicationNotFound,
         message: 'Cette candidature n’existe pas ou n’appartient pas à l’un de vos formulaires.',
       });
     }
     if (response.status !== RESPONSE_STATUS.PENDING) {
       return res.status(409).render('error', {
-        title: 'Candidature déjà traitée',
+        title: t.errors.applicationAlreadyHandled,
         message: `Cette candidature est déjà ${(RESPONSE_STATUS_LABELS[response.status] || '').toLowerCase()}.`,
       });
     }
@@ -2147,8 +2148,8 @@ export function createResponsesRouter({
     } catch (error) {
       console.error('[WebRoutes] Error processing response:', error);
       return res.status(500).render('error', {
-        title: 'Erreur',
-        message: 'Impossible de traiter cette candidature. Veuillez réessayer plus tard.',
+        title: t.errors.generic,
+        message: t.errors.applicationProcess,
       });
     }
 
@@ -2217,7 +2218,7 @@ export function createFormsAdminRouter({ pool, fetchFn } = {}) {
       const creators = await fetchSiteUsersByIds(forms.map((form) => form.creatorDiscordId), pool);
 
       res.render('forms-admin', {
-        title: 'Administration des formulaires | Site-66',
+        title: t.titles.formsAdmin,
         isAdminView: true,
         entries: forms.map((form) => ({
           form: describeForm(form),
@@ -2235,8 +2236,8 @@ export function createFormsAdminRouter({ pool, fetchFn } = {}) {
     } catch (error) {
       console.error('[WebRoutes] Error loading the forms administration overview:', error);
       res.status(500).render('error', {
-        title: 'Erreur lors du chargement des formulaires',
-        message: 'Impossible de charger la vue d’administration. Veuillez réessayer plus tard.',
+        title: t.errors.formsLoadTitle,
+        message: t.errors.formsAdminLoad,
       });
     }
   });

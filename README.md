@@ -1,8 +1,8 @@
-﻿# French Squadron Web
+﻿# Zone-66 Web
 
-Companion web pour **French Squadron Utilities** : connexion OAuth2, consultation de son profil et du compte Roblox lié, annuaire des membres, gestion des candidatures, traitement des réponses et documentation.
+Companion web pour **Zone-66 Utilities** : connexion OAuth2, consultation de son profil et du compte Roblox lié, annuaire des membres, gestion des candidatures, traitement des réponses et documentation.
 
-Ce dépôt est autonome. Il partage la base MySQL et l'identité Discord avec le bot, mais n'importe rien du dépôt `French-Squadron-Utilities` : le bot ne dépend pas du site et le site ne dépend pas du bot.
+Ce dépôt est autonome. Il partage la base MySQL et l'identité Discord avec le bot, mais n'importe rien du dépôt `Zone-66-Utilities` : le bot ne dépend pas du site et le site ne dépend pas du bot.
 
 ## Prérequis
 
@@ -32,7 +32,7 @@ cp .env.example .env
 | `DISCORD_REDIRECT_URI` | URL de callback OAuth2 (ex: `http://localhost:3000/auth/discord/callback`) |
 | `SESSION_SECRET` | Chaîne aléatoire sécurisée pour chiffrer les cookies de session (**obligatoire**) |
 | `WEB_PORT` | Port d'écoute du serveur Web (défaut : `3000`) |
-| `DISCORD_GUILD_ID` | ID du serveur Discord (défaut : French Squadron) |
+| `DISCORD_GUILD_ID` | ID du serveur Discord (défaut : Zone-66) |
 | `WEB_TARGET_ROLE_ID` | Rôle donnant accès au panneau de sanctions sur une fiche profil |
 | `WEB_FORMS_ROLE_ID` | Rôle de gestion des candidatures et des réponses |
 | `WEB_FORMS_ADMIN_ROLE_IDS` | Rôles d'administration transverse des formulaires et des réponses ; les administrateurs complets y sont toujours inclus |

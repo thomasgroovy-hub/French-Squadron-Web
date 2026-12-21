@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { webConfig } from '../config.js';
+import { siteTexts as t } from '../texts.js';
 
 /**
  * Cartes de la page publique /documentation. Les URL viennent de la
@@ -13,19 +14,19 @@ function documentationCards() {
   return [
     {
       key: 'ethics',
-      title: 'Charte éthique',
+      title: t.documentation.cards.ethics,
       description: 'La Charte Éthique constitue le texte normatif suprême de la Fondation de Procédures de Confinement Spéciales.',
       url: webConfig.documentationEthicsUrl,
     },
     {
       key: 'facility',
-      title: 'Charte de l’installation',
+      title: t.documentation.cards.installation,
       description: 'La charte de l’installation rédige ce qui est acceptable dans l’installation. Utiliser par le département administratif',
       url: webConfig.documentationFacilityUrl,
     },
     {
       key: 'discord',
-      title: 'Discord',
+      title: t.documentation.cards.discord,
       description: 'Le serveur Discord de la Fondation et de l’installation : questions, annonces et échanges du personnel.',
       url: webConfig.discordUrl,
     },
@@ -43,7 +44,7 @@ export function createDocumentationRouter() {
 
   router.get('/', (req, res) => {
     res.render('documentation', {
-      title: 'Documentation | Site-66',
+      title: t.titles.documentation,
       cards: documentationCards(),
     });
   });

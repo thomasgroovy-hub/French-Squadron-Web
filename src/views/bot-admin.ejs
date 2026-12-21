@@ -1,9 +1,9 @@
 <%
   const TYPE_OPTIONS = [
-    { value: 'all', label: 'Toutes les actions' },
-    { value: 'warn', label: 'Avertissements' },
-    { value: 'case', label: 'Cas de modération' },
-    { value: 'ban', label: 'Bannissements' },
+    { value: 'all', label: t.botAdmin.types.all },
+    { value: 'warn', label: t.botAdmin.types.warn },
+    { value: 'case', label: t.botAdmin.types.case },
+    { value: 'ban', label: t.botAdmin.types.ban },
   ];
 
   const sourceList = (sources) => sources
@@ -42,9 +42,9 @@
   .bot-log-total strong { font-family: "Space Grotesk", sans-serif; font-size: 1.2rem; line-height: 1; }
   .bot-log-total span { font-size: 0.75rem; }
   .bot-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; margin: 0.9rem 0; }
+  .bot-toolbar > div { flex: 1 1 180px; min-width: 0; }
   .bot-toolbar label { display: block; margin-bottom: 0.3rem; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
-  .bot-toolbar select { min-width: 170px; }
-  .bot-toolbar input[type="search"] { width: min(280px, 100%); }
+  .bot-toolbar select, .bot-toolbar input[type="search"] { width: 100%; min-width: 0; }
   .bot-toolbar .btn { padding: 0.55rem 0.85rem; }
   .bot-log-content { display: grid; gap: 0.75rem; min-width: 0; }
   .bot-log-summary { margin: 0; color: var(--text-muted); font-size: 0.78rem; }
@@ -53,8 +53,9 @@
   .bot-log-row.is-danger { border-left-color: var(--danger); }
   .bot-log-row.is-warning .bot-log-icon { color: var(--warning); }
   .bot-log-row.is-danger .bot-log-icon { color: var(--danger); }
-  .bot-log-row .row-subtitle { overflow-wrap: anywhere; }
+  .bot-log-row .row-title, .bot-log-row .row-subtitle { overflow-wrap: anywhere; }
   .bot-log-aside { align-self: flex-start; }
+  .bot-log-content .notice { margin: 0; }
   .bot-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
   @media (max-width: 900px) {
     .bot-admin-shell { grid-template-columns: minmax(0, 1fr); }
@@ -67,28 +68,28 @@
 </style>
 
 <section class="card">
-  <p class="eyebrow">Administration</p>
-  <h1 style="font-size: 1.8rem; margin: 0.35rem 0;">Journal de modération</h1>
-  <p class="muted">Avertissements, cas de modération et bannissements par serveur.</p>
+  <p class="eyebrow"><%= t.botAdmin.eyebrow %></p>
+  <h1 style="font-size: 1.8rem; margin: 0.35rem 0;"><%= t.botAdmin.title %></h1>
+  <p class="muted"><%= t.botAdmin.intro %></p>
 </section>
 
 <div class="bot-admin-shell">
   <aside class="card bot-servers" aria-labelledby="bot-servers-title">
     <div class="section-head">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 4.5h10v15H7z"/><path d="M4 8.5h3M4 12h3M4 15.5h3M17 8.5h3M17 12h3M17 15.5h3"/></svg>
-      <h2 id="bot-servers-title">Serveurs</h2>
+      <h2 id="bot-servers-title"><%= t.botAdmin.servers %></h2>
       <span class="row-aside"><span class="badge badge-cyan"><%= guilds.length %></span></span>
     </div>
-    <input class="field-input bot-server-search" id="bot-server-search" type="search" placeholder="Rechercher un serveur" aria-label="Rechercher un serveur">
-    <nav class="row-list bot-server-list" id="bot-server-list" aria-label="Serveurs">
+    <input class="field-input bot-server-search" id="bot-server-search" type="search" placeholder="<%= t.botAdmin.searchServer %>" aria-label="<%= t.botAdmin.searchServer %>">
+    <nav class="row-list bot-server-list" id="bot-server-list" aria-label="<%= t.botAdmin.servers %>">
       <a class="bot-server-item<%= selectedScope.kind === 'general' ? ' is-active' : '' %>"
         href="<%= buildBotLogUrl('general', 'all', '', 1) %>"
         data-scope="general"
-        data-scope-name="Journaux généraux"<%= selectedScope.kind === 'general' ? ' aria-current="page"' : '' %>>
+        data-scope-name="<%= t.botAdmin.general %>"<%= selectedScope.kind === 'general' ? ' aria-current="page"' : '' %>>
         <span class="row-icon bot-server-icon" aria-hidden="true">JG</span>
         <span class="row-body">
-          <span class="bot-server-name">Journaux généraux</span>
-          <span class="row-subtitle bot-server-meta">Sans serveur</span>
+          <span class="bot-server-name"><%= t.botAdmin.general %></span>
+          <span class="row-subtitle bot-server-meta"><%= t.botAdmin.generalSubtitle %></span>
         </span>
       </a>
       <% guilds.forEach((guild) => { const active = selectedScope.kind === 'server' && selectedScope.id === guild.id; %>
@@ -104,7 +105,7 @@
           <span class="row-body">
             <span class="bot-server-name"><%= guild.name %></span>
             <span class="row-subtitle bot-server-meta">
-              <%= guild.memberCount === null ? 'Membres indisponibles' : `${guild.memberCount.toLocaleString('fr-FR')} membres` %><%= guild.isConfigured ? ' · serveur principal' : '' %>
+              <%= guild.memberCount === null ? t.botAdmin.membersUnavailable : `${guild.memberCount.toLocaleString('fr-FR')}${t.botAdmin.members}` %><%= guild.isConfigured ? t.botAdmin.mainGuild : '' %>
             </span>
           </span>
         </a>
@@ -112,7 +113,7 @@
     </nav>
     <% if (!guilds.length) { %>
       <div class="empty-state bot-server-empty">
-        <p class="muted">Aucun serveur disponible.</p>
+        <p class="muted"><%= t.botAdmin.noServers %></p>
       </div>
     <% } %>
     <% if (guildError) { %>
@@ -125,19 +126,19 @@
       <div>
         <h2 id="bot-logs-title"><%= selectedScope.name %></h2>
         <p class="row-subtitle" id="bot-logs-subtitle" style="margin-top: 2px;">
-          <%= selectedScope.kind === 'server' ? 'Avertissements, cas et bannissements' : 'Entrées sans serveur' %>
+          <%= selectedScope.kind === 'server' ? t.botAdmin.scopeServer : t.botAdmin.scopeGeneral %>
         </p>
       </div>
       <div class="bot-log-total">
         <strong id="bot-total-count"><%= total %></strong>
-        <span class="muted" id="bot-total-label"><%= total > 1 ? 'entrées' : 'entrée' %></span>
+        <span class="muted" id="bot-total-label"><%= total > 1 ? t.botAdmin.entries : t.botAdmin.entry %></span>
       </div>
     </header>
 
     <form class="bot-toolbar" id="bot-log-filters" method="get" action="/administration/bot">
       <input type="hidden" name="serveur" value="<%= selectedScope.id %>">
       <div>
-        <label for="bot-log-type">Type</label>
+        <label for="bot-log-type"><%= t.botAdmin.type %></label>
         <select class="field-input" id="bot-log-type" name="type">
           <% TYPE_OPTIONS.forEach((option) => { %>
             <option value="<%= option.value %>"<%= typeFilter === option.value ? ' selected' : '' %>><%= option.label %></option>
@@ -145,21 +146,21 @@
         </select>
       </div>
       <div>
-        <label for="bot-log-search">Rechercher</label>
-        <input class="field-input" type="search" id="bot-log-search" name="q" value="<%= search %>" maxlength="80" placeholder="Membre, raison, modérateur">
+        <label for="bot-log-search"><%= t.botAdmin.search %></label>
+        <input class="field-input" type="search" id="bot-log-search" name="q" value="<%= search %>" maxlength="80" placeholder="<%= t.botAdmin.searchPlaceholder %>">
       </div>
-      <button class="btn btn-outline btn-sm" type="submit">Filtrer</button>
-      <button class="btn btn-outline btn-sm" id="bot-log-refresh" type="button">Actualiser</button>
+      <button class="btn btn-outline btn-sm" type="submit"><%= t.botAdmin.filter %></button>
+      <button class="btn btn-outline btn-sm" id="bot-log-refresh" type="button"><%= t.botAdmin.refresh %></button>
     </form>
 
     <div class="bot-log-content" id="bot-log-content" aria-live="polite">
       <% if (failedSources.length === 3) { %>
-        <div class="notice notice-danger">Journal indisponible : aucune source n’a pu être chargée.</div>
+        <div class="notice notice-danger"><%= t.botAdmin.notices.allFailed %></div>
       <% } else if (failedSources.length) { %>
-        <div class="notice notice-warning">Sources indisponibles : <%= sourceList(failedSources) %>.</div>
+        <div class="notice notice-warning"><%= t.botAdmin.notices.sourcesPrefix %><%= sourceList(failedSources) %>.</div>
       <% } %>
       <% if (truncatedSources.length) { %>
-        <div class="notice notice-warning">Seuls les <%= sourceLimit %> derniers enregistrements de <%= sourceList(truncatedSources) %> sont inclus ; le total est partiel.</div>
+        <div class="notice notice-warning"><%= t.botAdmin.notices.truncatedPrefix %><%= sourceLimit %><%= t.botAdmin.notices.truncatedMiddle %><%= sourceList(truncatedSources) %><%= t.botAdmin.notices.truncatedSuffix %></div>
       <% } %>
 
       <% if (!total) { %>
@@ -168,15 +169,15 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.8h7l4 4V20H7z"/><path d="M14 4v4h4M9.5 12h5M9.5 15.5h5"/></svg>
           </span>
           <p><%= failedSources.length === 3
-            ? 'Aucune source n’a pu être chargée.'
+            ? t.botAdmin.empty.allFailed
             : (failedSources.length
-              ? 'Aucune entrée dans les sources disponibles.'
-              : (typeFilter === 'all' || search
-                ? 'Aucune entrée pour cette sélection.'
-                : 'Aucune entrée enregistrée.')) %></p>
+              ? t.botAdmin.empty.available
+              : (typeFilter !== 'all' || search
+                ? t.botAdmin.empty.selection
+                : t.botAdmin.empty.none)) %></p>
         </div>
       <% } else { %>
-        <p class="bot-log-summary"><%= rangeStart %>–<%= rangeEnd %> sur <%= total %></p>
+        <p class="bot-log-summary"><%= rangeStart %>–<%= rangeEnd %><%= t.botAdmin.summary %><%= total %></p>
         <div class="row-list">
           <% entries.forEach((entry) => { %>
             <article class="data-row bot-log-row is-<%= entry.severity %>">
@@ -189,8 +190,8 @@
               </span>
               <div class="row-body">
                 <div class="row-title"><%= entry.actionLabel %></div>
-                <div class="row-subtitle">Cible : <%= entry.targetDiscordId || '—' %> · Modérateur : <%= entry.moderatorDiscordId || '—' %></div>
-                <div class="row-subtitle"><%= entry.reason || 'Sans raison' %></div>
+                <div class="row-subtitle"><%= t.botAdmin.target %><%= entry.targetDiscordId || '—' %><%= t.botAdmin.moderator %><%= entry.moderatorDiscordId || '—' %></div>
+                <div class="row-subtitle"><%= entry.reason || t.botAdmin.noReason %></div>
                 <% if (entry.guildName) { %>
                   <div class="row-subtitle"><%= entry.guildName %></div>
                 <% } %>
@@ -202,13 +203,13 @@
           <% }); %>
         </div>
         <% if (totalPages > 1) { %>
-          <nav class="bot-pagination" aria-label="Pagination du journal">
+          <nav class="bot-pagination" aria-label="<%= t.botAdmin.paginationAria %>">
             <% if (page > 1) { %>
-              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page - 1) %>" data-page="<%= page - 1 %>">Précédent</a>
+              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page - 1) %>" data-page="<%= page - 1 %>"><%= t.botAdmin.previous %></a>
             <% } %>
-            <span class="muted" style="font-size: 0.78rem;">Page <%= page %> sur <%= totalPages %></span>
+            <span class="muted" style="font-size: 0.78rem;"><%= t.botAdmin.page %><%= page %><%= t.botAdmin.summary %><%= totalPages %></span>
             <% if (page < totalPages) { %>
-              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page + 1) %>" data-page="<%= page + 1 %>">Suivant</a>
+              <a class="btn btn-outline btn-sm" href="<%= buildBotLogUrl(selectedScope.id, typeFilter, search, page + 1) %>" data-page="<%= page + 1 %>"><%= t.botAdmin.next %></a>
             <% } %>
           </nav>
         <% } %>
@@ -223,6 +224,7 @@
   if (!panel) return;
 
   var sourceLabels = <%- jsLiteral(sourceLabels) %>;
+  var TEXT = <%- jsLiteral(t.botAdmin) %>;
   var state = {
     scope: <%- jsLiteral(selectedScope.id) %>,
     type: <%- jsLiteral(typeFilter) %>,
@@ -291,20 +293,20 @@
     if (hiddenScope) hiddenScope.value = data.scope.id;
     if (title) title.textContent = data.scope.name;
     if (subtitle) subtitle.textContent = data.scope.kind === 'server'
-      ? 'Avertissements, cas et bannissements'
-      : 'Entrées sans serveur';
+      ? TEXT.scopeServer
+      : TEXT.scopeGeneral;
     if (totalCount) totalCount.textContent = String(data.total);
-    if (totalLabel) totalLabel.textContent = data.total > 1 ? 'entrées' : 'entrée';
+    if (totalLabel) totalLabel.textContent = data.total > 1 ? TEXT.entries : TEXT.entry;
   }
 
   function appendNotices(fragment, data) {
     if (data.failedSources.length >= 3) {
-      fragment.append(make('div', 'notice notice-danger', 'Journal indisponible : aucune source n’a pu être chargée.'));
+      fragment.append(make('div', 'notice notice-danger', TEXT.notices.allFailed));
     } else if (data.failedSources.length) {
-      fragment.append(make('div', 'notice notice-warning', 'Sources indisponibles : ' + labelList(data.failedSources) + '.'));
+      fragment.append(make('div', 'notice notice-warning', TEXT.notices.sourcesPrefix + labelList(data.failedSources) + '.'));
     }
     if (data.truncatedSources.length) {
-      fragment.append(make('div', 'notice notice-warning', 'Seuls les ' + data.sourceLimit + ' derniers enregistrements de ' + labelList(data.truncatedSources) + ' sont inclus ; le total est partiel.'));
+      fragment.append(make('div', 'notice notice-warning', TEXT.notices.truncatedPrefix + data.sourceLimit + TEXT.notices.truncatedMiddle + labelList(data.truncatedSources) + TEXT.notices.truncatedSuffix));
     }
   }
 
@@ -318,8 +320,8 @@
 
     var body = make('div', 'row-body');
     body.append(make('div', 'row-title', entry.actionLabel));
-    body.append(make('div', 'row-subtitle', 'Cible : ' + (entry.targetDiscordId || '—') + ' · Modérateur : ' + (entry.moderatorDiscordId || '—')));
-    body.append(make('div', 'row-subtitle', entry.reason || 'Sans raison'));
+    body.append(make('div', 'row-subtitle', TEXT.target + (entry.targetDiscordId || '—') + TEXT.moderator + (entry.moderatorDiscordId || '—')));
+    body.append(make('div', 'row-subtitle', entry.reason || TEXT.noReason));
     if (entry.guildName) body.append(make('div', 'row-subtitle', entry.guildName));
 
     var aside = make('div', 'row-aside bot-log-aside');
@@ -335,18 +337,18 @@
     if (!data.total) {
       var empty = make('div', 'empty-state');
       empty.append(make('p', '', data.failedSources.length >= 3
-        ? 'Aucune source n’a pu être chargée.'
+        ? TEXT.empty.allFailed
         : (data.failedSources.length
-          ? 'Aucune entrée dans les sources disponibles.'
+          ? TEXT.empty.available
           : (data.typeFilter !== 'all' || data.search
-            ? 'Aucune entrée pour cette sélection.'
-            : 'Aucune entrée enregistrée.'))));
+            ? TEXT.empty.selection
+            : TEXT.empty.none))));
       fragment.append(empty);
       panel.replaceChildren(fragment);
       return;
     }
 
-    fragment.append(make('p', 'bot-log-summary', data.rangeStart + '–' + data.rangeEnd + ' sur ' + data.total));
+    fragment.append(make('p', 'bot-log-summary', data.rangeStart + '–' + data.rangeEnd + TEXT.summary + data.total));
 
     var list = make('div', 'row-list');
     data.entries.forEach(function (entry) {
@@ -356,16 +358,16 @@
 
     if (data.totalPages > 1) {
       var pagination = make('nav', 'bot-pagination');
-      pagination.setAttribute('aria-label', 'Pagination du journal');
+      pagination.setAttribute('aria-label', TEXT.paginationAria);
       if (data.page > 1) {
-        var previous = make('button', 'btn btn-outline btn-sm', 'Précédent');
+        var previous = make('button', 'btn btn-outline btn-sm', TEXT.previous);
         previous.type = 'button';
         previous.setAttribute('data-page', String(data.page - 1));
         pagination.append(previous);
       }
-      pagination.append(make('span', 'muted', 'Page ' + data.page + ' sur ' + data.totalPages));
+      pagination.append(make('span', 'muted', TEXT.page + data.page + TEXT.summary + data.totalPages));
       if (data.page < data.totalPages) {
-        var next = make('button', 'btn btn-outline btn-sm', 'Suivant');
+        var next = make('button', 'btn btn-outline btn-sm', TEXT.next);
         next.type = 'button';
         next.setAttribute('data-page', String(data.page + 1));
         pagination.append(next);
@@ -396,7 +398,7 @@
       syncControls(data);
       render(data);
     } catch (error) {
-      panel.replaceChildren(make('div', 'notice notice-danger', 'Impossible de charger le journal.'));
+      panel.replaceChildren(make('div', 'notice notice-danger', TEXT.loadError));
     } finally {
       panel.setAttribute('aria-busy', 'false');
     }
