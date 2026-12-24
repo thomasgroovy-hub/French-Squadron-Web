@@ -21,12 +21,20 @@ import {
   hasFormsAdminRole,
   hasMemberManagementRole,
   hasTargetRole,
+  isDeveloperSession,
   requireSupervisionAccess,
   requireTargetRole,
 } from '../auth/guards.js';
 import { createFormsAdminRouter, createFormsRouter, createResponsesRouter } from './forms.js';
 import { createDocumentationRouter } from './documentation.js';
 import { hasBotAdminRole, requireBotAdminRole } from '../auth/guards.js';
+import {
+  AUTOMATIC_RENAME_KEY,
+  getGuildSetting,
+  getGuildSettingsForGuilds,
+  normalizeGuildSettingKey,
+  setGuildSetting,
+} from '../services/guild-settings.js';
 import { getDatabasePool } from '../database.js';
 import { siteTexts as t } from '../texts.js';
 
@@ -539,7 +547,12 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
   router.use(async (req, res, next) => {
     if (!req.session?.user) return next();
     try {
-      req.memberData = await fetchGuildMemberRoles({ userId: req.session.user.id, fetchFn });
+      const roles = await fetchGuildMemberRoles({ userId: req.session.user.id, fetchFn });
+      // The authenticated Discord ID from the sealed session is attached to the
+      // role payload so every capability helper can recognise the developer
+      // superuser without requiring any role assignment.
+      req.memberData = { ...roles, discordUserId: req.session.user.id };
+      res.locals.isDeveloper = isDeveloperSession(req);
       res.locals.isStaff = hasTargetRole(req.memberData);
       // Member management role (supervision tab: permadeath, sanctions, member directory)
       res.locals.isMemberManagement = hasMemberManagementRole(req.memberData);
@@ -698,6 +711,59 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     });
   });
 
+  router.get(`${BOT_ADMIN_PATH}/api/parametres`, requireAuth, requireBotAdminRole, async (req, res) => {
+    const guildResult = await loadBotGuilds(fetchFn, config);
+    const resolved = resolveBotScope(req.query.serveur, guildResult.guilds, config.guildId ?? webConfig.guildId);
+    if (!resolved.scope) {
+      return res.status(resolved.status).json({ ok: false, error: resolved.error });
+    }
+    if (resolved.scope.kind !== 'server') {
+      return res.status(400).json({ ok: false, error: 'Ce paramètre est propre à un serveur.' });
+    }
+    const dbPool = resolveDbPool(pool);
+    if (!dbPool) {
+      return res.status(503).json({ ok: false, error: 'Base de données indisponible.' });
+    }
+    try {
+      const enabled = await getGuildSetting(resolved.scope.guildId, AUTOMATIC_RENAME_KEY, { pool: dbPool });
+      return res.json({
+        ok: true,
+        guildId: resolved.scope.guildId,
+        settingKey: AUTOMATIC_RENAME_KEY,
+        enabled,
+      });
+    } catch (error) {
+      console.error('[WebRoutes] Unable to read guild setting:', error.message);
+      return res.status(503).json({ ok: false, error: 'Impossible de charger le paramètre.' });
+    }
+  });
+
+  router.put(`${BOT_ADMIN_PATH}/api/parametres`, requireAuth, requireBotAdminRole, async (req, res) => {
+    const guildId = typeof req.body?.guildId === 'string' ? req.body.guildId.trim() : '';
+    const settingKey = normalizeGuildSettingKey(req.body?.settingKey ?? AUTOMATIC_RENAME_KEY);
+    const enabled = req.body?.enabled;
+    if (!guildId || !settingKey || typeof enabled !== 'boolean') {
+      return res.status(400).json({ ok: false, error: 'Paramètre invalide.' });
+    }
+
+    const guildResult = await loadBotGuilds(fetchFn, config);
+    const allowed = guildResult.ok && guildResult.guilds.some((guild) => guild.id === guildId);
+    if (!allowed) {
+      return res.status(404).json({ ok: false, error: 'Ce serveur n’est pas accessible au bot.' });
+    }
+    const dbPool = resolveDbPool(pool);
+    if (!dbPool) {
+      return res.status(503).json({ ok: false, error: 'Base de données indisponible.' });
+    }
+    try {
+      const saved = await setGuildSetting(guildId, settingKey, enabled, { pool: dbPool });
+      return res.json({ ok: true, ...saved });
+    } catch (error) {
+      console.error('[WebRoutes] Unable to save guild setting:', error.message);
+      return res.status(503).json({ ok: false, error: 'Impossible d’enregistrer le paramètre.' });
+    }
+  });
+
   router.get(BOT_ADMIN_PATH, requireAuth, requireBotAdminRole, async (req, res) => {
     const guildResult = await loadBotGuilds(fetchFn, config);
     const resolved = resolveBotScope(req.query.serveur, guildResult.guilds, config.guildId ?? webConfig.guildId);
@@ -708,7 +774,19 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       });
     }
 
-    const logData = await buildBotLogData(resolveDbPool(pool), resolved.scope, req.query);
+    const dbPool = resolveDbPool(pool);
+    const [logData, settingsMap] = await Promise.all([
+      Promise.resolve().then(() => buildBotLogData(dbPool, resolved.scope, req.query)),
+      getGuildSettingsForGuilds(
+        guildResult.guilds.map((guild) => guild.id),
+        AUTOMATIC_RENAME_KEY,
+        { pool: dbPool },
+      ).catch(() => null),
+    ]);
+    const guildSettings = {};
+    if (settingsMap) {
+      for (const [guildId, enabled] of settingsMap.entries()) guildSettings[guildId] = enabled;
+    }
     res.render('bot-admin', {
       title: t.titles.botAdmin,
       guilds: guildResult.guilds,
@@ -716,6 +794,9 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       selectedScope: resolved.scope,
       guildError: guildResult.ok ? null : guildResult.error,
       sourceLabels: MODERATION_SOURCE_LABELS,
+      autoRenameKey: AUTOMATIC_RENAME_KEY,
+      guildSettings,
+      settingsLoadError: settingsMap === null,
       buildBotLogUrl,
       ...logData,
     });

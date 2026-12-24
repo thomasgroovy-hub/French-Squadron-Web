@@ -12,9 +12,26 @@ function hasAnyRole(memberData, roleIds) {
     && memberData.roles.some((roleId) => roleIds.includes(roleId));
 }
 
+/**
+ * True when the Discord user ID is the configured website developer/superuser.
+ * The ID always comes from the sealed server-side session, never from the
+ * request body, query string or headers.
+ */
+export function isDeveloperDiscordId(userId) {
+  return typeof userId === 'string' && webConfig.developerDiscordIds.includes(userId);
+}
+
+export function isDeveloperSession(req) {
+  return isDeveloperDiscordId(req?.session?.user?.id);
+}
+
+function isDeveloperMemberData(memberData) {
+  return isDeveloperDiscordId(memberData?.discordUserId);
+}
+
 /** True when the connected user carries a full administrator role. */
 export function hasFullAdminRole(memberData) {
-  return hasAnyRole(memberData, webConfig.fullAdminRoleIds);
+  return isDeveloperMemberData(memberData) || hasAnyRole(memberData, webConfig.fullAdminRoleIds);
 }
 
 /**
@@ -23,7 +40,8 @@ export function hasFullAdminRole(memberData) {
  * (the sanctions role): holding one never grants the other.
  */
 export function hasFormsRole(memberData) {
-  return Array.isArray(memberData?.roles) && memberData.roles.includes(webConfig.formsRoleId);
+  return isDeveloperMemberData(memberData)
+    || (Array.isArray(memberData?.roles) && memberData.roles.includes(webConfig.formsRoleId));
 }
 
 /**
@@ -41,7 +59,7 @@ export function hasFormsRole(memberData) {
  * the check lives at the call site, which asks `canManageForm` first.
  */
 export function meetsRequiredRole(memberData, requiredRoleId) {
-  if (!requiredRoleId) return true;
+  if (!requiredRoleId || isDeveloperMemberData(memberData)) return true;
   return Array.isArray(memberData?.roles) && memberData.roles.includes(requiredRoleId);
 }
 
@@ -59,7 +77,7 @@ export const REQUIRED_ROLE_DENIED_MESSAGE =
  * its own scope.
  */
 export function hasFormsAdminRole(memberData) {
-  return hasAnyRole(memberData, webConfig.formsAdminRoleIds);
+  return isDeveloperMemberData(memberData) || hasAnyRole(memberData, webConfig.formsAdminRoleIds);
 }
 
 /**
@@ -80,11 +98,9 @@ export function requireFormsAccess(req, res, next) {
   // Anonymous visitors get the same Discord OAuth2 bounce as the rest of the
   // site, so a role-gated tab never renders a bare 401.
   if (!req.session?.user) return requireAuth(req, res, next);
+  if (isDeveloperSession(req)) return next();
   if (!canManageForms(req.memberData)) {
-    return res.status(403).render('error', {
-      title: 'Accès réservé',
-      message: DENIED_MESSAGE,
-    });
+    return deny(req, res, DENIED_MESSAGE);
   }
   next();
 }
@@ -96,11 +112,9 @@ export function requireFormsAccess(req, res, next) {
  */
 export function requireFormsAdmin(req, res, next) {
   if (!req.session?.user) return requireAuth(req, res, next);
+  if (isDeveloperSession(req)) return next();
   if (!hasFormsAdminRole(req.memberData)) {
-    return res.status(403).render('error', {
-      title: 'Accès réservé',
-      message: ADMIN_DENIED_MESSAGE,
-    });
+    return deny(req, res, ADMIN_DENIED_MESSAGE);
   }
   next();
 }
@@ -112,7 +126,7 @@ export function requireFormsAdmin(req, res, next) {
  */
 export function canManageForm(req, form) {
   if (!form) return false;
-  if (hasFormsAdminRole(req.memberData)) return true;
+  if (isDeveloperSession(req) || hasFormsAdminRole(req.memberData)) return true;
   return form.creatorDiscordId === req.session?.user?.id;
 }
 
@@ -125,7 +139,7 @@ export function canManageForm(req, form) {
  * the permission decision lives in exactly one place.
  */
 export function formsOwnerScope(req) {
-  const isAdmin = hasFormsAdminRole(req.memberData);
+  const isAdmin = isDeveloperSession(req) || hasFormsAdminRole(req.memberData);
   return {
     isAdmin,
     includeAllForms: isAdmin,
@@ -138,17 +152,16 @@ export function formsOwnerScope(req) {
  * (supervision tab access: permadeath, sanctions, member directory).
  */
 export function hasMemberManagementRole(memberData) {
-  return hasAnyRole(memberData, webConfig.memberManagementRoleIds);
+  return isDeveloperMemberData(memberData)
+    || hasAnyRole(memberData, webConfig.memberManagementRoleIds);
 }
 
 /** Server-side gate: member management routes (supervision tab). */
 export function requireMemberManagementRole(req, res, next) {
   if (!req.session?.user) return requireAuth(req, res, next);
+  if (isDeveloperSession(req)) return next();
   if (!hasMemberManagementRole(req.memberData)) {
-    return res.status(403).render('error', {
-      title: 'Accès réservé',
-      message: 'Cette section est réservée aux membres de la supervision.',
-    });
+    return deny(req, res, 'Cette section est réservée aux membres de la supervision.');
   }
   next();
 }
@@ -160,7 +173,7 @@ export function requireMemberManagementRole(req, res, next) {
  * roles; only full administrators inherit every capability.
  */
 export function hasTargetRole(memberData) {
-  if (memberData?.hasTargetRole === true) return true;
+  if (isDeveloperMemberData(memberData) || memberData?.hasTargetRole === true) return true;
   return hasAnyRole(memberData, webConfig.targetRoleIds);
 }
 
@@ -178,11 +191,9 @@ const ETHICS_DENIED_MESSAGE =
 /** Server-side gate: strike management (add, edit, remove). */
 export function requireTargetRole(req, res, next) {
   if (!req.session?.user) return requireAuth(req, res, next);
+  if (isDeveloperSession(req)) return next();
   if (!hasTargetRole(req.memberData)) {
-    return res.status(403).render('error', {
-      title: 'Accès réservé',
-      message: ETHICS_DENIED_MESSAGE,
-    });
+    return deny(req, res, ETHICS_DENIED_MESSAGE);
   }
   next();
 }
@@ -194,11 +205,9 @@ export function requireTargetRole(req, res, next) {
  */
 export function requireSupervisionAccess(req, res, next) {
   if (!req.session?.user) return requireAuth(req, res, next);
+  if (isDeveloperSession(req)) return next();
   if (!hasSupervisionAccess(req.memberData)) {
-    return res.status(403).render('error', {
-      title: 'Accès réservé',
-      message: 'Cette section est réservée aux membres de la supervision.',
-    });
+    return deny(req, res, 'Cette section est réservée aux membres de la supervision.');
   }
   next();
 }
@@ -207,17 +216,25 @@ export function requireSupervisionAccess(req, res, next) {
  * True when the connected user carries the bot administration role.
  */
 export function hasBotAdminRole(memberData) {
-  return hasAnyRole(memberData, webConfig.botAdminRoleIds);
+  return isDeveloperMemberData(memberData) || hasAnyRole(memberData, webConfig.botAdminRoleIds);
+}
+
+function deny(req, res, message) {
+  if (req.accepts?.('json') && !req.accepts?.('html')) {
+    return res.status(403).json({ ok: false, error: message });
+  }
+  return res.status(403).render('error', {
+    title: 'Accès réservé',
+    message,
+  });
 }
 
 /** Server-side gate: bot administration. */
 export function requireBotAdminRole(req, res, next) {
   if (!req.session?.user) return requireAuth(req, res, next);
+  if (isDeveloperSession(req)) return next();
   if (!hasBotAdminRole(req.memberData)) {
-    return res.status(403).render('error', {
-      title: 'Accès réservé',
-      message: 'Cette section est réservée à l’administration du bot.',
-    });
+    return deny(req, res, 'Cette section est réservée à l’administration du bot.');
   }
   next();
 }

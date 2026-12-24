@@ -57,6 +57,23 @@
   .bot-log-aside { align-self: flex-start; }
   .bot-log-content .notice { margin: 0; }
   .bot-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  .bot-settings { padding-bottom: 0.95rem; margin-bottom: 0.95rem; border-bottom: 1px solid var(--border); }
+  .bot-settings[hidden] { display: none; }
+  .bot-settings .section-head { margin-bottom: 0; }
+  .bot-settings-desc { margin-top: 0.5rem; font-size: 0.86rem; }
+  .bot-settings-hint { margin-top: 0.25rem; font-size: 0.78rem; }
+  .bot-settings-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.85rem; padding: 0.7rem 0.85rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); }
+  .bot-settings-label { font-size: 0.85rem; font-weight: 600; color: var(--text-main); }
+  .switch { display: inline-flex; align-items: center; gap: 0.6rem; padding: 0; border: 0; background: transparent; color: var(--text-main); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+  .switch:disabled { opacity: 0.55; cursor: not-allowed; }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+  .switch-track { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; border-radius: 999px; background: var(--border-strong); border: 1px solid var(--border-strong); transition: background-color 0.2s ease, border-color 0.2s ease; }
+  .switch-thumb { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.2s ease; }
+  .switch[aria-checked="true"] .switch-track { background: var(--success); border-color: var(--success); }
+  .switch[aria-checked="true"] .switch-thumb { transform: translateX(20px); }
+  .switch-caption { min-width: 5.5rem; text-align: left; font-variant-numeric: tabular-nums; }
+  .bot-settings-feedback:empty { display: none; }
+  .bot-settings-feedback .notice { margin: 0.65rem 0 0; }
   @media (max-width: 900px) {
     .bot-admin-shell { grid-template-columns: minmax(0, 1fr); }
     .bot-server-list { max-height: none; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
@@ -134,6 +151,29 @@
         <span class="muted" id="bot-total-label"><%= total > 1 ? t.botAdmin.entries : t.botAdmin.entry %></span>
       </div>
     </header>
+
+    <section class="bot-settings" id="bot-auto-rename-settings" aria-labelledby="bot-auto-rename-title" aria-busy="false"<%= selectedScope.kind !== 'server' ? ' hidden' : '' %>>
+      <div class="section-head">
+        <h3 id="bot-auto-rename-title"><%= t.botAdmin.autoRename.title %></h3>
+        <span class="badge badge-cyan" id="bot-auto-rename-key"><%= autoRenameKey %></span>
+      </div>
+      <p class="muted bot-settings-desc"><%= t.botAdmin.autoRename.description %></p>
+      <p class="muted bot-settings-hint"><%= t.botAdmin.autoRename.hint %></p>
+      <div class="bot-settings-control">
+        <span class="bot-settings-label"><%= t.botAdmin.autoRename.title %></span>
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <button type="button" class="switch" id="bot-auto-rename-switch" role="switch" aria-checked="<%= guildSettings[selectedScope.guildId] ? 'true' : 'false' %>" aria-label="<%= t.botAdmin.autoRename.toggleAria %>" disabled>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-caption" id="bot-auto-rename-state"><%= guildSettings[selectedScope.guildId] ? t.botAdmin.autoRename.enabled : t.botAdmin.autoRename.disabled %></span>
+          </button>
+        </div>
+      </div>
+      <div class="bot-settings-feedback" id="bot-auto-rename-feedback" aria-live="polite">
+        <% if (settingsLoadError) { %>
+          <div class="notice notice-danger"><%= t.botAdmin.autoRename.loadError %></div>
+        <% } %>
+      </div>
+    </section>
 
     <form class="bot-toolbar" id="bot-log-filters" method="get" action="/administration/bot">
       <input type="hidden" name="serveur" value="<%= selectedScope.id %>">
@@ -225,6 +265,9 @@
 
   var sourceLabels = <%- jsLiteral(sourceLabels) %>;
   var TEXT = <%- jsLiteral(t.botAdmin) %>;
+  var csrfToken = <%- jsLiteral(csrfToken || '') %>;
+  var settingKey = <%- jsLiteral(autoRenameKey) %>;
+  var settingsCache = <%- jsLiteral(guildSettings || {}) %>;
   var state = {
     scope: <%- jsLiteral(selectedScope.id) %>,
     type: <%- jsLiteral(typeFilter) %>,
@@ -242,6 +285,11 @@
   var subtitle = document.getElementById('bot-logs-subtitle');
   var totalCount = document.getElementById('bot-total-count');
   var totalLabel = document.getElementById('bot-total-label');
+  var settingsSection = document.getElementById('bot-auto-rename-settings');
+  var settingsSwitch = document.getElementById('bot-auto-rename-switch');
+  var settingsState = document.getElementById('bot-auto-rename-state');
+  var settingsFeedback = document.getElementById('bot-auto-rename-feedback');
+  var settingsRequestId = 0;
 
   function make(tag, className, text) {
     var node = document.createElement(tag);
@@ -279,6 +327,100 @@
     window.history.replaceState(null, '', '/administration/bot?' + params.toString());
   }
 
+  function renderSetting(enabled) {
+    if (!settingsSwitch) return;
+    settingsSwitch.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    if (settingsState) settingsState.textContent = enabled ? TEXT.autoRename.enabled : TEXT.autoRename.disabled;
+  }
+
+  function setSettingBusy(busy, saving) {
+    if (!settingsSection || !settingsSwitch) return;
+    settingsSection.setAttribute('aria-busy', busy ? 'true' : 'false');
+    settingsSwitch.disabled = busy;
+    if (settingsState && saving) settingsState.textContent = TEXT.autoRename.saving;
+  }
+
+  function clearSettingFeedback() {
+    if (settingsFeedback) settingsFeedback.replaceChildren();
+  }
+
+  function showSettingFeedback(kind, message) {
+    if (!settingsFeedback) return;
+    settingsFeedback.replaceChildren(make('div', 'notice ' + (kind === 'error' ? 'notice-danger' : 'notice-success'), message));
+  }
+
+  async function loadSetting(guildId) {
+    if (!settingsSection || !settingsSwitch || !guildId || guildId === 'general') return;
+    var requestId = ++settingsRequestId;
+    setSettingBusy(true, false);
+    clearSettingFeedback();
+    try {
+      var params = new URLSearchParams();
+      params.set('serveur', guildId);
+      var response = await fetch('/administration/bot/api/parametres?' + params.toString(), {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      var data = await response.json();
+      if (!data.ok) throw new Error(data.error || 'Erreur inconnue');
+      if (requestId !== settingsRequestId) return;
+      settingsCache[guildId] = Boolean(data.enabled);
+      renderSetting(settingsCache[guildId]);
+    } catch (error) {
+      if (requestId !== settingsRequestId) return;
+      renderSetting(Boolean(settingsCache[guildId]));
+      showSettingFeedback('error', TEXT.autoRename.loadError);
+    } finally {
+      if (requestId === settingsRequestId) setSettingBusy(false, false);
+    }
+  }
+
+  async function saveSetting(guildId, enabled) {
+    if (!settingsSection || !settingsSwitch || !guildId) return;
+    var requestId = ++settingsRequestId;
+    var previous = Boolean(settingsCache[guildId]);
+    setSettingBusy(true, true);
+    clearSettingFeedback();
+    renderSetting(enabled);
+    try {
+      var response = await fetch('/administration/bot/api/parametres', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrfToken
+        },
+        body: JSON.stringify({ guildId: guildId, settingKey: settingKey, enabled: enabled })
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      var data = await response.json();
+      if (!data.ok) throw new Error(data.error || 'Erreur inconnue');
+      settingsCache[guildId] = Boolean(data.enabled);
+      if (requestId !== settingsRequestId) return;
+      renderSetting(settingsCache[guildId]);
+      showSettingFeedback('success', TEXT.autoRename.saved);
+    } catch (error) {
+      settingsCache[guildId] = previous;
+      if (requestId !== settingsRequestId) return;
+      renderSetting(previous);
+      showSettingFeedback('error', TEXT.autoRename.saveError);
+    } finally {
+      if (requestId === settingsRequestId) setSettingBusy(false, false);
+    }
+  }
+
+  if (settingsSwitch) {
+    settingsSwitch.addEventListener('click', function () {
+      if (state.scope === 'general') return;
+      var current = settingsSwitch.getAttribute('aria-checked') === 'true';
+      saveSetting(state.scope, !current);
+    });
+  }
+
   function syncControls(data) {
     var items = document.querySelectorAll('.bot-server-item');
     Array.prototype.forEach.call(items, function (item) {
@@ -297,6 +439,11 @@
       : TEXT.scopeGeneral;
     if (totalCount) totalCount.textContent = String(data.total);
     if (totalLabel) totalLabel.textContent = data.total > 1 ? TEXT.entries : TEXT.entry;
+    if (settingsSection) settingsSection.hidden = data.scope.kind !== 'server';
+    if (settingsSection && !settingsSection.hidden) {
+      if (typeof settingsCache[data.scope.id] === 'boolean') renderSetting(settingsCache[data.scope.id]);
+      loadSetting(data.scope.id);
+    }
   }
 
   function appendNotices(fragment, data) {
@@ -447,5 +594,9 @@
     state.page = page;
     loadLogs();
   });
+
+  if (settingsSection && settingsSection.querySelector('.notice-danger')) {
+    loadSetting(state.scope);
+  }
 })();
 </script>

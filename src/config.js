@@ -31,6 +31,14 @@ const DEFAULT_FULL_ADMIN_ROLE_IDS = Object.freeze([
   '1567269299989774356',
 ]);
 
+/**
+ * Développeur / superutilisateur du site : identifié uniquement par son
+ * snowflake Discord, jamais par un nom, un surnom ou une variable de formulaire.
+ * Cet identifiant est une autorisation, pas un secret : il peut être surchargé
+ * par WEB_DEVELOPER_DISCORD_IDS sans toucher aux rôles ni à la base de données.
+ */
+const DEFAULT_DEVELOPER_DISCORD_IDS = Object.freeze(['977224441828372540']);
+
 function parseRoleIdList(raw, fallback) {
   const entries = (typeof raw === 'string' ? raw : '')
     .split(/[\s,]+/)
@@ -49,6 +57,11 @@ function uniqueRoleIds(...lists) {
 const fullAdminRoleIds = uniqueRoleIds(
   parseRoleIdList(process.env.WEB_FULL_ADMIN_ROLE_IDS, DEFAULT_FULL_ADMIN_ROLE_IDS),
   DEFAULT_FULL_ADMIN_ROLE_IDS,
+);
+
+const developerDiscordIds = uniqueRoleIds(
+  parseRoleIdList(process.env.WEB_DEVELOPER_DISCORD_IDS, DEFAULT_DEVELOPER_DISCORD_IDS),
+  DEFAULT_DEVELOPER_DISCORD_IDS,
 );
 
 const targetRoleId = process.env.WEB_TARGET_ROLE_ID || '1553099793532854382';
@@ -99,6 +112,9 @@ export const webConfig = {
   // Rôles d'administration complète et leurs capacités dérivées. Les rôles
   // historiques restent dans chaque liste : aucun droit existant n'est retiré.
   fullAdminRoleIds,
+  // Superutilisateur par identifiant Discord (session server-side), indépendant
+  // de toute attribution de rôle.
+  developerDiscordIds,
   // Rôle donnant accès au panneau de sanctions sur la fiche profil.
   targetRoleId,
   targetRoleIds: uniqueRoleIds([targetRoleId], fullAdminRoleIds),

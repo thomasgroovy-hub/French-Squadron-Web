@@ -126,6 +126,19 @@ export const siteTexts = {
     page: 'Page ',
     paginationAria: 'Pagination du journal',
     loadError: 'Impossible de charger le journal.',
+    autoRename: {
+      title: 'Automatic Roblox Rename',
+      description: 'Rename les nouveaux membres sur le serveur, propre au serveurs.',
+      hint: 'Les nouveaux membres déjà liés à un compte Roblox vérifié reçoivent automatiquement leur pseudo Roblox comme surnom. Aucune nouvelle vérification n’est demandée.',
+      enabled: 'Activé',
+      disabled: 'Désactivé',
+      saving: 'Enregistrement…',
+      saved: 'Paramètre mis à jour.',
+      loadError: 'Impossible de charger ce paramètre.',
+      saveError: 'Impossible d’enregistrer le paramètre. Réessayez.',
+      scopeGeneral: 'Sélectionnez un serveur pour configurer ce paramètre.',
+      toggleAria: 'Activer le renommage automatique Roblox',
+    },
   },
 
   documentation: {
