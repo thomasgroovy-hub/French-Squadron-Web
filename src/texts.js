@@ -78,7 +78,6 @@ export const siteTexts = {
   },
 
   botAdmin: {
-    eyebrow: 'Administration',
     title: 'Journal de modération',
     intro: 'Avertissements, cas de modération et bannissements par serveur.',
     servers: 'Serveurs',

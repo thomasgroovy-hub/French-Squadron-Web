@@ -127,6 +127,10 @@ test('developer superuser accesses every protected page and API without any role
     assert.doesNotMatch(html, /automatic_roblox_rename/, 'internal setting identifier never leaks into the page');
     assert.doesNotMatch(html, /bot-log-total|bot-total-count|bot-log-summary/, 'no entry counters in the page');
     assert.doesNotMatch(html, /bot-auto-rename-key/, 'no internal key badge in the page');
+    assert.doesNotMatch(html, /<p class="eyebrow">/, 'no eyebrow above the page title');
+    assert.doesNotMatch(html, /<div class="section-head">\s*<svg/, 'no decorative icon in the servers heading');
+    assert.match(html, /class="btn btn-outline" type="submit"/, 'toolbar submit button is full-size');
+    assert.match(html, /class="btn btn-outline" id="bot-log-refresh"/, 'toolbar refresh button is full-size');
   } finally {
     app.close();
     clearRevokedSessions();
