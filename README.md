@@ -39,7 +39,7 @@ cp .env.example .env
 | `WEB_FULL_ADMIN_ROLE_IDS` | Rôles d'administration complète : sanctions, supervision, formulaires, réponses et administration du bot |
 | `WEB_BOT_ADMIN_ROLE_ID` | Rôle historique de l'onglet Administration du bot (les administrateurs complets l'obtiennent aussi) |
 | `WEB_DEVELOPER_DISCORD_IDS` | Identifiants Discord du développeur / superutilisateur (défaut : `977224441828372540`), autorisés sur toutes les pages et actions d'administration sans rôle, vérifiés depuis la session OAuth2 ; identifiant public, pas un secret |
-| `WEB_BOT_SERVER_ADMIN_ASSIGNMENTS` | Paires `userId:guildId` séparées par une virgule, autorisant un utilisateur à configurer uniquement le serveur indiqué dans `/administration/bot` (sans droit global). Les trois affectations par défaut restent toujours actives |
+| `WEB_BOT_SERVER_ADMIN_ASSIGNMENTS` | Paires `userId:guildId` séparées par une virgule, autorisant un utilisateur à configurer uniquement le serveur indiqué dans `/administration/bot` (sans droit global). Les affectations par défaut restent toujours actives |
 | `WEB_FORMS_PUBLISH_COOLDOWN_MINUTES` | Délai minimum entre deux publications d'un même créateur |
 | `ROBLOX_GROUP_ID` | Groupe Roblox cible des demandes de rank (facultatif) |
 | `ROBLOX_OPEN_CLOUD_API_KEY` | Clé Open Cloud limitée à `group:read` et `group:write` pour ce groupe (facultatif, secret) |

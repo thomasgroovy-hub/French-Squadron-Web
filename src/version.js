@@ -12,7 +12,7 @@
  * The displayed form keeps MAJOR.MINOR for readability: V.0.12 means 0.12.0,
  * with an implicit PATCH of 0. The package version carries the full triplet.
  */
-export const SITE_VERSION = 'FPCS-WEB V.0.12';
+export const SITE_VERSION = 'FPCS-WEB V.0.13';
 
 export function printVersionBanner() {
   console.log('========================================');

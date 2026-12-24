@@ -25,6 +25,7 @@ const SCOPED_ADMINS = [
   { userId: '731565402110558268', guildId: '1539059740154404884', guildName: 'Serveur X' },
   { userId: '943467729711661076', guildId: '1559596998032629911', guildName: 'Serveur Y' },
   { userId: '786612532617281606', guildId: '1539972273220489268', guildName: 'Serveur Z' },
+  { userId: '591725448803909637', guildId: '1559594018201935894', guildName: 'Serveur DSM' },
 ];
 
 function auth(user) {

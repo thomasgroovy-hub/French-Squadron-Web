@@ -2,6 +2,14 @@
     mêmes endpoints que le builder du propriétaire : il n'existe donc pas de
     second chemin d'écriture à garder synchronisé, et la vérification serveur
     reste en un seul endroit. %>
+<style>
+  .forms-admin-actions { gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
+  .forms-admin-actions form { display: flex; }
+  .forms-admin-actions .btn { min-width: 7.25rem; padding-left: 0.5rem; padding-right: 0.5rem; white-space: nowrap; }
+  @media (max-width: 780px) {
+    .forms-admin-actions { justify-content: flex-start; }
+  }
+</style>
 <section class="card">
   <p class="eyebrow">Administration</p>
   <h1 style="font-size: 1.8rem; margin: 0.35rem 0;">Tous les formulaires</h1>
@@ -79,7 +87,7 @@
           </div>
           <div class="row-aside">
             <span class="badge badge-<%= form.status === 'open' ? 'success' : (form.status === 'closed' ? 'danger' : 'warning') %>"><%= form.statusLabel %></span>
-            <div class="row-aside" style="gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end;">
+            <div class="row-aside forms-admin-actions">
               <a href="/candidatures/<%= form.id %>" class="btn btn-outline btn-sm">Consulter</a>
               <% if (form.responseCount) { %>
                 <a href="/reponses" class="btn btn-outline btn-sm">Réponses (<%= form.responseCount %>)</a>

@@ -52,6 +52,7 @@ const DEFAULT_BOT_SERVER_ADMIN_ASSIGNMENTS = Object.freeze([
   Object.freeze({ userId: '731565402110558268', guildId: '1539059740154404884' }),
   Object.freeze({ userId: '943467729711661076', guildId: '1559596998032629911' }),
   Object.freeze({ userId: '786612532617281606', guildId: '1539972273220489268' }),
+  Object.freeze({ userId: '591725448803909637', guildId: '1559594018201935894' }),
 ]);
 
 const SNOWFLAKE_RE = /^\d{17,20}$/;
