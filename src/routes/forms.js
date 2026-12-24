@@ -2205,7 +2205,7 @@ export function createFormsAdminRouter({ pool, fetchFn } = {}) {
 
   router.use(requireAuth, requireFormsAdmin);
 
-  router.get('/formulaires', async (req, res) => {
+  router.get('/', async (req, res) => {
     try {
       const scope = formsOwnerScope(req);
       const [forms, roleNames, statusCounts] = await Promise.all([

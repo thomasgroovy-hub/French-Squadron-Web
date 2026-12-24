@@ -20,6 +20,13 @@ const ORDINARY_ID = '111111111111111111';
 const GUILD_A = '1487258655840669807';
 const GUILD_B = '1454217001626243288';
 
+// Affectations nominatives par serveur (voir DEFAULT_BOT_SERVER_ADMIN_ASSIGNMENTS).
+const SCOPED_ADMINS = [
+  { userId: '731565402110558268', guildId: '1539059740154404884', guildName: 'Serveur X' },
+  { userId: '943467729711661076', guildId: '1559596998032629911', guildName: 'Serveur Y' },
+  { userId: '786612532617281606', guildId: '1539972273220489268', guildName: 'Serveur Z' },
+];
+
 function auth(user) {
   const sealed = sealSession({ user, sid: crypto.randomBytes(16).toString('hex') }, webConfig.sessionSecret);
   return {
@@ -117,6 +124,9 @@ test('developer superuser accesses every protected page and API without any role
     assert.match(html, /Automatic Roblox Rename/);
     assert.match(html, /Rename les nouveaux membres sur le serveur, propre au serveurs\./);
     assert.match(html, /role="switch"/);
+    assert.doesNotMatch(html, /automatic_roblox_rename/, 'internal setting identifier never leaks into the page');
+    assert.doesNotMatch(html, /bot-log-total|bot-total-count|bot-log-summary/, 'no entry counters in the page');
+    assert.doesNotMatch(html, /bot-auto-rename-key/, 'no internal key badge in the page');
   } finally {
     app.close();
     clearRevokedSessions();
@@ -185,18 +195,20 @@ test('guild setting API is CSRF protected, guild-scoped, and independent per ser
     });
     assert.equal(readInitial.status, 200);
     assert.deepEqual(await readInitial.json(), {
-      ok: true, guildId: GUILD_A, settingKey: AUTOMATIC_RENAME_KEY, enabled: false,
+      ok: true, guildId: GUILD_A, enabled: false,
     });
 
     const enabledA = await fetch(app.url('/administration/bot/api/parametres'), {
       method: 'PUT',
       headers: { ...headers, 'x-csrf-token': session.csrf },
-      body: JSON.stringify({ guildId: GUILD_A, settingKey: AUTOMATIC_RENAME_KEY, enabled: true }),
+      body: JSON.stringify({ guildId: GUILD_A, enabled: true }),
     });
     assert.equal(enabledA.status, 200);
-    assert.deepEqual(await enabledA.json(), {
-      ok: true, guildId: GUILD_A, settingKey: AUTOMATIC_RENAME_KEY, enabled: true,
+    const enabledAPayload = await enabledA.json();
+    assert.deepEqual(enabledAPayload, {
+      ok: true, guildId: GUILD_A, enabled: true,
     });
+    assert.equal('settingKey' in enabledAPayload, false, 'API never exposes internal identifier');
 
     const readB = await fetch(app.url(`/administration/bot/api/parametres?serveur=${GUILD_B}`), {
       headers: { Cookie: session.cookie, Accept: 'application/json' },
@@ -215,19 +227,24 @@ test('guild setting API is CSRF protected, guild-scoped, and independent per ser
     });
     assert.equal(unknownGuild.status, 404);
 
-    const unknownKey = await fetch(app.url('/administration/bot/api/parametres'), {
+    // A client-supplied key is ignored: the server always writes the known
+    // setting and never lets the browser choose an internal identifier.
+    const clientKey = await fetch(app.url('/administration/bot/api/parametres'), {
       method: 'PUT',
       headers: { ...headers, 'x-csrf-token': session.csrf },
-      body: JSON.stringify({ guildId: GUILD_A, settingKey: 'other_setting', enabled: true }),
+      body: JSON.stringify({ guildId: GUILD_A, settingKey: 'other_setting', enabled: false }),
     });
-    assert.equal(unknownKey.status, 400);
+    assert.equal(clientKey.status, 200);
+    assert.deepEqual(await clientKey.json(), { ok: true, guildId: GUILD_A, enabled: false });
+    assert.equal(pool.settings.has(`${GUILD_A}:other_setting`), false);
+    assert.equal(pool.settings.get(`${GUILD_A}:${AUTOMATIC_RENAME_KEY}`), '0');
 
     // Persists across a fresh createApp instance (simulates web restart).
-    assert.equal(await getGuildSetting(GUILD_A, AUTOMATIC_RENAME_KEY, { pool }), true);
-    assert.equal(await getGuildSetting(GUILD_B, AUTOMATIC_RENAME_KEY, { pool }), false);
-    const saved = await setGuildSetting(GUILD_A, AUTOMATIC_RENAME_KEY, false, { pool });
-    assert.equal(saved.enabled, false);
     assert.equal(await getGuildSetting(GUILD_A, AUTOMATIC_RENAME_KEY, { pool }), false);
+    assert.equal(await getGuildSetting(GUILD_B, AUTOMATIC_RENAME_KEY, { pool }), false);
+    const saved = await setGuildSetting(GUILD_A, AUTOMATIC_RENAME_KEY, true, { pool });
+    assert.equal(saved.enabled, true);
+    assert.equal(await getGuildSetting(GUILD_A, AUTOMATIC_RENAME_KEY, { pool }), true);
   } finally {
     app.close();
     clearRevokedSessions();
@@ -262,6 +279,174 @@ test('settings API degrades gracefully when the database is unavailable', async 
     });
     assert.equal(write.status, 503);
     assert.deepEqual(await write.json(), { ok: false, error: 'Impossible d’enregistrer le paramètre.' });
+  } finally {
+    app.close();
+    clearRevokedSessions();
+  }
+});
+
+const scopedGuilds = [
+  ...SCOPED_ADMINS.map((admin) => ({ id: admin.guildId, name: admin.guildName, approximate_member_count: 10 })),
+  { id: GUILD_A, name: 'Serveur A', approximate_member_count: 100 },
+];
+
+test('server-scoped admins only see and configure their assigned server', async () => {
+  const pool = makePool();
+  const fetchFn = makeFetch({ rolesByUser: {}, guilds: scopedGuilds });
+  const app = await start({ pool, fetchFn });
+  try {
+    for (const admin of SCOPED_ADMINS) {
+      const session = auth({ id: admin.userId, username: 'Admin serveur' });
+      const jsonHeaders = { Cookie: session.cookie, Accept: 'application/json' };
+
+      // The page and the server-list API only expose the assigned server.
+      const page = await fetch(app.url('/administration/bot'), { headers: { Cookie: session.cookie } });
+      assert.equal(page.status, 200, `${admin.userId} opens the bot admin page`);
+      const html = await page.text();
+      assert.match(html, new RegExp(admin.guildName));
+      for (const other of SCOPED_ADMINS) {
+        if (other.userId === admin.userId) continue;
+        assert.doesNotMatch(html, new RegExp(other.guildName), `${admin.userId} must not see ${other.guildName}`);
+      }
+      assert.doesNotMatch(html, /data-scope="general"/, 'server-scoped admins do not get the general scope in the server list');
+      assert.match(html, /Automatic Roblox Rename/);
+      assert.doesNotMatch(html, /automatic_roblox_rename/);
+
+      const servers = await fetch(app.url('/administration/bot/api/serveurs'), { headers: jsonHeaders });
+      assert.equal(servers.status, 200);
+      const serversPayload = await servers.json();
+      assert.deepEqual(serversPayload.guilds.map((guild) => guild.id), [admin.guildId]);
+      assert.equal(serversPayload.generalScope, null);
+
+      // No global rights leak into other administration sections.
+      for (const path of ['/administration/formulaires', '/members', '/reponses']) {
+        const res = await fetch(app.url(path), { headers: { Cookie: session.cookie }, redirect: 'manual' });
+        assert.equal(res.status, 403, `${admin.userId} stays denied on ${path}`);
+      }
+
+      // The assigned server can be read and configured.
+      const readOwn = await fetch(app.url(`/administration/bot/api/parametres?serveur=${admin.guildId}`), { headers: jsonHeaders });
+      assert.equal(readOwn.status, 200);
+      assert.equal((await readOwn.json()).enabled, false);
+      const ownLogs = await fetch(app.url(`/administration/bot/api/journaux?serveur=${admin.guildId}`), { headers: jsonHeaders });
+      assert.equal(ownLogs.status, 200, `${admin.userId} reads logs of its own server`);
+      const writeOwn = await fetch(app.url('/administration/bot/api/parametres'), {
+        method: 'PUT',
+        headers: {
+          Cookie: session.cookie,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'x-csrf-token': session.csrf,
+        },
+        body: JSON.stringify({ guildId: admin.guildId, enabled: true }),
+      });
+      assert.equal(writeOwn.status, 200);
+      assert.deepEqual(await writeOwn.json(), { ok: true, guildId: admin.guildId, enabled: true });
+
+      // Other servers stay unreachable through every route and API.
+      for (const other of SCOPED_ADMINS) {
+        if (other.userId === admin.userId) continue;
+        const readOther = await fetch(app.url(`/administration/bot/api/parametres?serveur=${other.guildId}`), { headers: jsonHeaders });
+        assert.equal(readOther.status, 403, `${admin.userId} cannot read ${other.guildId}`);
+        const settingKey = `${other.guildId}:${AUTOMATIC_RENAME_KEY}`;
+        const before = pool.settings.get(settingKey);
+        const writeOther = await fetch(app.url('/administration/bot/api/parametres'), {
+          method: 'PUT',
+          headers: {
+            Cookie: session.cookie,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'x-csrf-token': session.csrf,
+          },
+          body: JSON.stringify({ guildId: other.guildId, enabled: !(before === '1') }),
+        });
+        assert.equal(writeOther.status, 403, `${admin.userId} cannot write ${other.guildId}`);
+        const otherPage = await fetch(app.url(`/administration/bot?serveur=${other.guildId}`), { headers: { Cookie: session.cookie } });
+        assert.equal(otherPage.status, 403, `${admin.userId} cannot open ${other.guildId}`);
+        const otherLogs = await fetch(app.url(`/administration/bot/api/journaux?serveur=${other.guildId}`), { headers: jsonHeaders });
+        assert.equal(otherLogs.status, 404, `${admin.userId} cannot read logs of ${other.guildId}`);
+        assert.equal(
+          pool.settings.get(settingKey),
+          before,
+          `${admin.userId} must not modify ${other.guildId}`,
+        );
+      }
+
+      // The general scope and unassigned servers are refused.
+      const generalPage = await fetch(app.url('/administration/bot?serveur=general'), { headers: { Cookie: session.cookie } });
+      assert.equal(generalPage.status, 403);
+      const generalLogs = await fetch(app.url('/administration/bot/api/journaux?serveur=general'), { headers: jsonHeaders });
+      assert.equal(generalLogs.status, 403);
+      const unassigned = await fetch(app.url(`/administration/bot/api/parametres?serveur=${GUILD_A}`), { headers: jsonHeaders });
+      assert.equal(unassigned.status, 403);
+      const unassignedWrite = await fetch(app.url('/administration/bot/api/parametres'), {
+        method: 'PUT',
+        headers: {
+          Cookie: session.cookie,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'x-csrf-token': session.csrf,
+        },
+        body: JSON.stringify({ guildId: GUILD_A, enabled: true }),
+      });
+      assert.equal(unassignedWrite.status, 403);
+
+      // Spoofing another user ID through query/body/headers has no effect.
+      const spoofTarget = SCOPED_ADMINS.find((entry) => entry.userId !== admin.userId);
+      const spoofed = await fetch(
+        app.url(`/administration/bot/api/parametres?serveur=${spoofTarget.guildId}&userId=${admin.userId}`),
+        { headers: { ...jsonHeaders, 'x-discord-user-id': admin.userId } },
+      );
+      assert.equal(spoofed.status, 403);
+    }
+
+    for (const admin of SCOPED_ADMINS) {
+      assert.equal(pool.settings.get(`${admin.guildId}:${AUTOMATIC_RENAME_KEY}`), '1', `${admin.guildId} saved`);
+    }
+    assert.equal(pool.settings.has(`${GUILD_A}:${AUTOMATIC_RENAME_KEY}`), false, 'unassigned guild never written');
+  } finally {
+    app.close();
+    clearRevokedSessions();
+  }
+});
+
+test('existing global bot administrators keep access to every server', async () => {
+  const pool = makePool();
+  const globalAdminId = '222222222222222222';
+  const fetchFn = makeFetch({
+    rolesByUser: { [globalAdminId]: [webConfig.botAdminRoleIds[0]] },
+    guilds: scopedGuilds,
+  });
+  const app = await start({ pool, fetchFn });
+  try {
+    const session = auth({ id: globalAdminId, username: 'Admin global' });
+    const jsonHeaders = { Cookie: session.cookie, Accept: 'application/json' };
+
+    const servers = await fetch(app.url('/administration/bot/api/serveurs'), { headers: jsonHeaders });
+    assert.equal(servers.status, 200);
+    const payload = await servers.json();
+    assert.deepEqual(
+      payload.guilds.map((guild) => guild.id).sort(),
+      scopedGuilds.map((guild) => guild.id).sort(),
+    );
+    assert.ok(payload.generalScope, 'global admin keeps the general scope');
+
+    for (const guild of scopedGuilds) {
+      const read = await fetch(app.url(`/administration/bot/api/parametres?serveur=${guild.id}`), { headers: jsonHeaders });
+      assert.equal(read.status, 200, `global admin reads ${guild.id}`);
+    }
+    const write = await fetch(app.url('/administration/bot/api/parametres'), {
+      method: 'PUT',
+      headers: {
+        Cookie: session.cookie,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'x-csrf-token': session.csrf,
+      },
+      body: JSON.stringify({ guildId: SCOPED_ADMINS[0].guildId, enabled: true }),
+    });
+    assert.equal(write.status, 200);
+    assert.equal(pool.settings.get(`${SCOPED_ADMINS[0].guildId}:${AUTOMATIC_RENAME_KEY}`), '1');
   } finally {
     app.close();
     clearRevokedSessions();

@@ -18,9 +18,12 @@ import { fetchAllLinkedMembers, fetchLinkedMember } from '../services/members.js
 import { getGrades, getRoleLabels } from '../config/roles.js';
 import {
   canManageForms,
+  getBotServerAdminGuildIds,
   hasFormsAdminRole,
+  hasGlobalBotAdminAccess,
   hasMemberManagementRole,
   hasTargetRole,
+  isBotServerAdminForGuild,
   isDeveloperSession,
   requireSupervisionAccess,
   requireTargetRole,
@@ -32,7 +35,6 @@ import {
   AUTOMATIC_RENAME_KEY,
   getGuildSetting,
   getGuildSettingsForGuilds,
-  normalizeGuildSettingKey,
   setGuildSetting,
 } from '../services/guild-settings.js';
 import { getDatabasePool } from '../database.js';
@@ -563,7 +565,7 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
       // hence the separate local for the transversal views.
       res.locals.isFormManager = canManageForms(req.memberData);
       res.locals.isFormsAdmin = hasFormsAdminRole(req.memberData);
-      res.locals.isBotAdmin = hasBotAdminRole(req.memberData);
+      res.locals.isBotAdmin = hasBotAdminRole(req.memberData) || getBotServerAdminGuildIds(req).length > 0;
       // Cache for Roblox data to avoid duplicate fetches per request
       req.robloxCache = new Map();
       next();
@@ -677,9 +679,28 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
   router.use('/reponses', createResponsesRouter({ pool, sitePool, fetchFn, config }));
   // Supervision transverse des formulaires. Son propre routeur porte la porte
   // `requireFormsAdmin` : le rôle de gestion « sur ses propres formulaires »
-  // n'y entre pas, et n'y gagne donc aucun droit nouveau.
-  router.use('/administration', createFormsAdminRouter({ pool, fetchFn }));
+  // n'y entre pas, et n'y gagne donc aucun droit nouveau. Monté précisément sur
+  // `/administration/formulaires` pour ne pas intercepter `/administration/bot`,
+  // qui possède sa propre autorisation (rôles bot et administrateurs par serveur).
+  router.use('/administration/formulaires', createFormsAdminRouter({ pool, fetchFn }));
   router.use('/documentation', createDocumentationRouter());
+
+  function authorizedBotGuilds(req, guilds) {
+    if (hasGlobalBotAdminAccess(req)) return guilds;
+    const allowed = new Set(getBotServerAdminGuildIds(req));
+    return guilds.filter((guild) => allowed.has(guild.id));
+  }
+
+  function resolveAuthorizedBotGuild(req, requestedId, guildResult) {
+    const requested = firstQueryString(requestedId).trim();
+    if (!requested || requested === BOT_GENERAL_SCOPE_ID) return { error: 'Ce paramètre est propre à un serveur.', status: 400 };
+    const guild = guildResult.guilds.find((entry) => entry.id === requested);
+    if (!guild) return { error: 'Ce serveur n’est pas accessible au bot.', status: 404 };
+    if (!isBotServerAdminForGuild(req, guild.id) && !hasGlobalBotAdminAccess(req)) {
+      return { error: 'Vous n’êtes pas autorisé à configurer ce serveur.', status: 403 };
+    }
+    return { guild };
+  }
 
   router.get(`${BOT_ADMIN_PATH}/api/serveurs`, requireAuth, requireBotAdminRole, async (req, res) => {
     const guildResult = await loadBotGuilds(fetchFn, config);
@@ -688,15 +709,20 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     }
     return res.json({
       ok: true,
-      guilds: guildResult.guilds,
+      guilds: authorizedBotGuilds(req, guildResult.guilds),
       configuredGuildId: config.guildId ?? webConfig.guildId,
-      generalScope: generalBotScope(),
+      generalScope: hasGlobalBotAdminAccess(req) ? generalBotScope() : null,
     });
   });
 
   router.get(`${BOT_ADMIN_PATH}/api/journaux`, requireAuth, requireBotAdminRole, async (req, res) => {
     const guildResult = await loadBotGuilds(fetchFn, config);
-    const resolved = resolveBotScope(req.query.serveur, guildResult.guilds, config.guildId ?? webConfig.guildId);
+    const visibleGuilds = authorizedBotGuilds(req, guildResult.guilds);
+    const requested = firstQueryString(req.query.serveur).trim();
+    if (!hasGlobalBotAdminAccess(req) && requested === BOT_GENERAL_SCOPE_ID) {
+      return res.status(403).json({ ok: false, error: 'Cette vue n’est pas accessible pour ce serveur.' });
+    }
+    const resolved = resolveBotScope(req.query.serveur, visibleGuilds, config.guildId ?? webConfig.guildId);
     if (!resolved.scope) {
       return res.status(resolved.status).json({ ok: false, error: resolved.error });
     }
@@ -713,23 +739,19 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
 
   router.get(`${BOT_ADMIN_PATH}/api/parametres`, requireAuth, requireBotAdminRole, async (req, res) => {
     const guildResult = await loadBotGuilds(fetchFn, config);
-    const resolved = resolveBotScope(req.query.serveur, guildResult.guilds, config.guildId ?? webConfig.guildId);
-    if (!resolved.scope) {
+    const resolved = resolveAuthorizedBotGuild(req, req.query.serveur, guildResult);
+    if (!resolved.guild) {
       return res.status(resolved.status).json({ ok: false, error: resolved.error });
-    }
-    if (resolved.scope.kind !== 'server') {
-      return res.status(400).json({ ok: false, error: 'Ce paramètre est propre à un serveur.' });
     }
     const dbPool = resolveDbPool(pool);
     if (!dbPool) {
       return res.status(503).json({ ok: false, error: 'Base de données indisponible.' });
     }
     try {
-      const enabled = await getGuildSetting(resolved.scope.guildId, AUTOMATIC_RENAME_KEY, { pool: dbPool });
+      const enabled = await getGuildSetting(resolved.guild.id, AUTOMATIC_RENAME_KEY, { pool: dbPool });
       return res.json({
         ok: true,
-        guildId: resolved.scope.guildId,
-        settingKey: AUTOMATIC_RENAME_KEY,
+        guildId: resolved.guild.id,
         enabled,
       });
     } catch (error) {
@@ -740,24 +762,26 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
 
   router.put(`${BOT_ADMIN_PATH}/api/parametres`, requireAuth, requireBotAdminRole, async (req, res) => {
     const guildId = typeof req.body?.guildId === 'string' ? req.body.guildId.trim() : '';
-    const settingKey = normalizeGuildSettingKey(req.body?.settingKey ?? AUTOMATIC_RENAME_KEY);
     const enabled = req.body?.enabled;
-    if (!guildId || !settingKey || typeof enabled !== 'boolean') {
+    // Le site ne fait jamais confiance à une clé de réglage fournie par le
+    // client : l'identifiant interne reste côté serveur et n'apparaît pas dans
+    // l'interface ni dans les requêtes du navigateur.
+    if (!guildId || typeof enabled !== 'boolean') {
       return res.status(400).json({ ok: false, error: 'Paramètre invalide.' });
     }
 
     const guildResult = await loadBotGuilds(fetchFn, config);
-    const allowed = guildResult.ok && guildResult.guilds.some((guild) => guild.id === guildId);
-    if (!allowed) {
-      return res.status(404).json({ ok: false, error: 'Ce serveur n’est pas accessible au bot.' });
+    const resolved = resolveAuthorizedBotGuild(req, guildId, guildResult);
+    if (!resolved.guild) {
+      return res.status(resolved.status).json({ ok: false, error: resolved.error });
     }
     const dbPool = resolveDbPool(pool);
     if (!dbPool) {
       return res.status(503).json({ ok: false, error: 'Base de données indisponible.' });
     }
     try {
-      const saved = await setGuildSetting(guildId, settingKey, enabled, { pool: dbPool });
-      return res.json({ ok: true, ...saved });
+      const saved = await setGuildSetting(resolved.guild.id, AUTOMATIC_RENAME_KEY, enabled, { pool: dbPool });
+      return res.json({ ok: true, guildId: saved.guildId, enabled: saved.enabled });
     } catch (error) {
       console.error('[WebRoutes] Unable to save guild setting:', error.message);
       return res.status(503).json({ ok: false, error: 'Impossible d’enregistrer le paramètre.' });
@@ -766,7 +790,34 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
 
   router.get(BOT_ADMIN_PATH, requireAuth, requireBotAdminRole, async (req, res) => {
     const guildResult = await loadBotGuilds(fetchFn, config);
-    const resolved = resolveBotScope(req.query.serveur, guildResult.guilds, config.guildId ?? webConfig.guildId);
+    const visibleGuilds = authorizedBotGuilds(req, guildResult.guilds);
+    const isGlobalBotAdmin = hasGlobalBotAdminAccess(req);
+    const requested = firstQueryString(req.query.serveur).trim();
+    if (!isGlobalBotAdmin && requested === BOT_GENERAL_SCOPE_ID) {
+      return res.status(403).render('error', {
+        title: t.errors.serverNotFound,
+        message: 'Cette vue n’est pas accessible pour ce serveur.',
+      });
+    }
+    if (!isGlobalBotAdmin && !visibleGuilds.length) {
+      return res.status(guildResult.ok ? 403 : guildResult.status).render('error', {
+        title: t.errors.serverNotFound,
+        message: guildResult.ok ? 'Aucun serveur ne vous est attribué.' : guildResult.error,
+      });
+    }
+    if (
+      !isGlobalBotAdmin
+      && requested
+      && requested !== BOT_GENERAL_SCOPE_ID
+      && !visibleGuilds.some((guild) => guild.id === requested)
+      && guildResult.guilds.some((guild) => guild.id === requested)
+    ) {
+      return res.status(403).render('error', {
+        title: t.errors.serverNotFound,
+        message: 'Vous n’êtes pas autorisé à configurer ce serveur.',
+      });
+    }
+    const resolved = resolveBotScope(req.query.serveur, visibleGuilds, config.guildId ?? webConfig.guildId);
     if (!resolved.scope) {
       return res.status(resolved.status).render('error', {
         title: t.errors.serverNotFound,
@@ -778,7 +829,7 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     const [logData, settingsMap] = await Promise.all([
       Promise.resolve().then(() => buildBotLogData(dbPool, resolved.scope, req.query)),
       getGuildSettingsForGuilds(
-        guildResult.guilds.map((guild) => guild.id),
+        visibleGuilds.map((guild) => guild.id),
         AUTOMATIC_RENAME_KEY,
         { pool: dbPool },
       ).catch(() => null),
@@ -789,12 +840,12 @@ export function createMainRouter({ pool, sitePool, fetchFn, config = webConfig }
     }
     res.render('bot-admin', {
       title: t.titles.botAdmin,
-      guilds: guildResult.guilds,
+      guilds: visibleGuilds,
       configuredGuildId: config.guildId ?? webConfig.guildId,
       selectedScope: resolved.scope,
+      isGlobalBotAdmin,
       guildError: guildResult.ok ? null : guildResult.error,
       sourceLabels: MODERATION_SOURCE_LABELS,
-      autoRenameKey: AUTOMATIC_RENAME_KEY,
       guildSettings,
       settingsLoadError: settingsMap === null,
       buildBotLogUrl,

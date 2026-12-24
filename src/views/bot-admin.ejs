@@ -36,18 +36,14 @@
   .bot-server-meta { overflow-wrap: anywhere; }
   .bot-server-empty { padding: 1rem 0.75rem; }
   .bot-logs { min-width: 0; }
-  .bot-log-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--border); }
+  .bot-log-head { padding-bottom: 0.85rem; border-bottom: 1px solid var(--border); }
   .bot-log-head h2 { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; }
-  .bot-log-total { display: flex; align-items: baseline; gap: 0.35rem; white-space: nowrap; }
-  .bot-log-total strong { font-family: "Space Grotesk", sans-serif; font-size: 1.2rem; line-height: 1; }
-  .bot-log-total span { font-size: 0.75rem; }
   .bot-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; margin: 0.9rem 0; }
   .bot-toolbar > div { flex: 1 1 180px; min-width: 0; }
   .bot-toolbar label { display: block; margin-bottom: 0.3rem; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
   .bot-toolbar select, .bot-toolbar input[type="search"] { width: 100%; min-width: 0; }
   .bot-toolbar .btn { padding: 0.55rem 0.85rem; }
   .bot-log-content { display: grid; gap: 0.75rem; min-width: 0; }
-  .bot-log-summary { margin: 0; color: var(--text-muted); font-size: 0.78rem; }
   .bot-log-row { border-left-width: 2px; }
   .bot-log-row.is-warning { border-left-color: var(--warning); }
   .bot-log-row.is-danger { border-left-color: var(--danger); }
@@ -57,13 +53,14 @@
   .bot-log-aside { align-self: flex-start; }
   .bot-log-content .notice { margin: 0; }
   .bot-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
-  .bot-settings { padding-bottom: 0.95rem; margin-bottom: 0.95rem; border-bottom: 1px solid var(--border); }
+  .bot-settings { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem; padding: 1rem 0 1.1rem; border-bottom: 1px solid var(--border); }
   .bot-settings[hidden] { display: none; }
-  .bot-settings .section-head { margin-bottom: 0; }
-  .bot-settings-desc { margin-top: 0.5rem; font-size: 0.86rem; }
-  .bot-settings-hint { margin-top: 0.25rem; font-size: 0.78rem; }
-  .bot-settings-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.85rem; padding: 0.7rem 0.85rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); }
-  .bot-settings-label { font-size: 0.85rem; font-weight: 600; color: var(--text-main); }
+  .bot-settings-copy { min-width: 0; max-width: 58ch; }
+  .bot-settings-eyebrow { margin: 0 0 0.3rem; color: var(--text-muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+  .bot-settings h3 { margin: 0; font-size: 0.96rem; font-weight: 600; line-height: 1.35; }
+  .bot-settings-desc { margin: 0.35rem 0 0; color: var(--text-muted); font-size: 0.82rem; line-height: 1.5; }
+  .bot-settings-hint { margin: 0.35rem 0 0; color: var(--text-muted); font-size: 0.76rem; line-height: 1.5; }
+  .bot-settings-control { display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; flex-shrink: 0; padding-top: 0.15rem; }
   .switch { display: inline-flex; align-items: center; gap: 0.6rem; padding: 0; border: 0; background: transparent; color: var(--text-main); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
   .switch:disabled { opacity: 0.55; cursor: not-allowed; }
   .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
@@ -71,15 +68,19 @@
   .switch-thumb { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.2s ease; }
   .switch[aria-checked="true"] .switch-track { background: var(--success); border-color: var(--success); }
   .switch[aria-checked="true"] .switch-thumb { transform: translateX(20px); }
-  .switch-caption { min-width: 5.5rem; text-align: left; font-variant-numeric: tabular-nums; }
+  .switch-caption { min-width: 5.2rem; text-align: left; font-variant-numeric: tabular-nums; }
+  .bot-settings-feedback { font-size: 0.75rem; color: var(--text-muted); text-align: right; min-height: 1.1em; }
   .bot-settings-feedback:empty { display: none; }
-  .bot-settings-feedback .notice { margin: 0.65rem 0 0; }
+  .bot-settings-feedback.is-saved::before { content: "✓"; color: var(--success); font-weight: 700; margin-right: 0.35rem; }
+  .bot-settings-feedback .notice { margin: 0; padding: 0.35rem 0.6rem; font-size: 0.75rem; }
   @media (max-width: 900px) {
     .bot-admin-shell { grid-template-columns: minmax(0, 1fr); }
     .bot-server-list { max-height: none; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   }
   @media (max-width: 720px) {
-    .bot-log-head { flex-direction: column; gap: 0.4rem; }
+    .bot-settings { flex-direction: column; gap: 0.9rem; }
+    .bot-settings-control { align-items: flex-start; padding-top: 0; }
+    .bot-settings-feedback { text-align: left; }
     .bot-toolbar select, .bot-toolbar input[type="search"] { width: 100%; }
   }
 </style>
@@ -95,20 +96,21 @@
     <div class="section-head">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 4.5h10v15H7z"/><path d="M4 8.5h3M4 12h3M4 15.5h3M17 8.5h3M17 12h3M17 15.5h3"/></svg>
       <h2 id="bot-servers-title"><%= t.botAdmin.servers %></h2>
-      <span class="row-aside"><span class="badge badge-cyan"><%= guilds.length %></span></span>
     </div>
     <input class="field-input bot-server-search" id="bot-server-search" type="search" placeholder="<%= t.botAdmin.searchServer %>" aria-label="<%= t.botAdmin.searchServer %>">
     <nav class="row-list bot-server-list" id="bot-server-list" aria-label="<%= t.botAdmin.servers %>">
-      <a class="bot-server-item<%= selectedScope.kind === 'general' ? ' is-active' : '' %>"
-        href="<%= buildBotLogUrl('general', 'all', '', 1) %>"
-        data-scope="general"
-        data-scope-name="<%= t.botAdmin.general %>"<%= selectedScope.kind === 'general' ? ' aria-current="page"' : '' %>>
-        <span class="row-icon bot-server-icon" aria-hidden="true">JG</span>
-        <span class="row-body">
-          <span class="bot-server-name"><%= t.botAdmin.general %></span>
-          <span class="row-subtitle bot-server-meta"><%= t.botAdmin.generalSubtitle %></span>
-        </span>
-      </a>
+      <% if (isGlobalBotAdmin !== false) { %>
+        <a class="bot-server-item<%= selectedScope.kind === 'general' ? ' is-active' : '' %>"
+          href="<%= buildBotLogUrl('general', 'all', '', 1) %>"
+          data-scope="general"
+          data-scope-name="<%= t.botAdmin.general %>"<%= selectedScope.kind === 'general' ? ' aria-current="page"' : '' %>>
+          <span class="row-icon bot-server-icon" aria-hidden="true">JG</span>
+          <span class="row-body">
+            <span class="bot-server-name"><%= t.botAdmin.general %></span>
+            <span class="row-subtitle bot-server-meta"><%= t.botAdmin.generalSubtitle %></span>
+          </span>
+        </a>
+      <% } %>
       <% guilds.forEach((guild) => { const active = selectedScope.kind === 'server' && selectedScope.id === guild.id; %>
         <a class="bot-server-item<%= active ? ' is-active' : '' %>"
           href="<%= buildBotLogUrl(guild.id, 'all', '', 1) %>"
@@ -140,38 +142,29 @@
 
   <section class="card bot-logs" aria-labelledby="bot-logs-title">
     <header class="bot-log-head">
-      <div>
-        <h2 id="bot-logs-title"><%= selectedScope.name %></h2>
-        <p class="row-subtitle" id="bot-logs-subtitle" style="margin-top: 2px;">
-          <%= selectedScope.kind === 'server' ? t.botAdmin.scopeServer : t.botAdmin.scopeGeneral %>
-        </p>
-      </div>
-      <div class="bot-log-total">
-        <strong id="bot-total-count"><%= total %></strong>
-        <span class="muted" id="bot-total-label"><%= total > 1 ? t.botAdmin.entries : t.botAdmin.entry %></span>
-      </div>
+      <h2 id="bot-logs-title"><%= selectedScope.name %></h2>
+      <p class="row-subtitle" id="bot-logs-subtitle" style="margin-top: 2px;">
+        <%= selectedScope.kind === 'server' ? t.botAdmin.scopeServer : t.botAdmin.scopeGeneral %>
+      </p>
     </header>
 
     <section class="bot-settings" id="bot-auto-rename-settings" aria-labelledby="bot-auto-rename-title" aria-busy="false"<%= selectedScope.kind !== 'server' ? ' hidden' : '' %>>
-      <div class="section-head">
+      <div class="bot-settings-copy">
+        <p class="bot-settings-eyebrow"><%= t.botAdmin.autoRename.section %></p>
         <h3 id="bot-auto-rename-title"><%= t.botAdmin.autoRename.title %></h3>
-        <span class="badge badge-cyan" id="bot-auto-rename-key"><%= autoRenameKey %></span>
+        <p class="bot-settings-desc"><%= t.botAdmin.autoRename.description %></p>
+        <p class="bot-settings-hint"><%= t.botAdmin.autoRename.hint %></p>
       </div>
-      <p class="muted bot-settings-desc"><%= t.botAdmin.autoRename.description %></p>
-      <p class="muted bot-settings-hint"><%= t.botAdmin.autoRename.hint %></p>
       <div class="bot-settings-control">
-        <span class="bot-settings-label"><%= t.botAdmin.autoRename.title %></span>
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
-          <button type="button" class="switch" id="bot-auto-rename-switch" role="switch" aria-checked="<%= guildSettings[selectedScope.guildId] ? 'true' : 'false' %>" aria-label="<%= t.botAdmin.autoRename.toggleAria %>" disabled>
-            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-            <span class="switch-caption" id="bot-auto-rename-state"><%= guildSettings[selectedScope.guildId] ? t.botAdmin.autoRename.enabled : t.botAdmin.autoRename.disabled %></span>
-          </button>
+        <button type="button" class="switch" id="bot-auto-rename-switch" role="switch" aria-checked="<%= guildSettings[selectedScope.guildId] ? 'true' : 'false' %>" aria-label="<%= t.botAdmin.autoRename.toggleAria %>" disabled>
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span class="switch-caption" id="bot-auto-rename-state"><%= guildSettings[selectedScope.guildId] ? t.botAdmin.autoRename.enabled : t.botAdmin.autoRename.disabled %></span>
+        </button>
+        <div class="bot-settings-feedback" id="bot-auto-rename-feedback" aria-live="polite">
+          <% if (settingsLoadError) { %>
+            <div class="notice notice-danger"><%= t.botAdmin.autoRename.loadError %></div>
+          <% } %>
         </div>
-      </div>
-      <div class="bot-settings-feedback" id="bot-auto-rename-feedback" aria-live="polite">
-        <% if (settingsLoadError) { %>
-          <div class="notice notice-danger"><%= t.botAdmin.autoRename.loadError %></div>
-        <% } %>
       </div>
     </section>
 
@@ -217,7 +210,6 @@
                 : t.botAdmin.empty.none)) %></p>
         </div>
       <% } else { %>
-        <p class="bot-log-summary"><%= rangeStart %>–<%= rangeEnd %><%= t.botAdmin.summary %><%= total %></p>
         <div class="row-list">
           <% entries.forEach((entry) => { %>
             <article class="data-row bot-log-row is-<%= entry.severity %>">
@@ -266,7 +258,6 @@
   var sourceLabels = <%- jsLiteral(sourceLabels) %>;
   var TEXT = <%- jsLiteral(t.botAdmin) %>;
   var csrfToken = <%- jsLiteral(csrfToken || '') %>;
-  var settingKey = <%- jsLiteral(autoRenameKey) %>;
   var settingsCache = <%- jsLiteral(guildSettings || {}) %>;
   var state = {
     scope: <%- jsLiteral(selectedScope.id) %>,
@@ -283,8 +274,6 @@
   var serverSearch = document.getElementById('bot-server-search');
   var title = document.getElementById('bot-logs-title');
   var subtitle = document.getElementById('bot-logs-subtitle');
-  var totalCount = document.getElementById('bot-total-count');
-  var totalLabel = document.getElementById('bot-total-label');
   var settingsSection = document.getElementById('bot-auto-rename-settings');
   var settingsSwitch = document.getElementById('bot-auto-rename-switch');
   var settingsState = document.getElementById('bot-auto-rename-state');
@@ -341,19 +330,30 @@
   }
 
   function clearSettingFeedback() {
-    if (settingsFeedback) settingsFeedback.replaceChildren();
+    if (!settingsFeedback) return;
+    settingsFeedback.className = 'bot-settings-feedback';
+    settingsFeedback.replaceChildren();
   }
 
   function showSettingFeedback(kind, message) {
     if (!settingsFeedback) return;
-    settingsFeedback.replaceChildren(make('div', 'notice ' + (kind === 'error' ? 'notice-danger' : 'notice-success'), message));
+    if (kind === 'error') {
+      settingsFeedback.className = 'bot-settings-feedback';
+      settingsFeedback.replaceChildren(make('div', 'notice notice-danger', message));
+      return;
+    }
+    settingsFeedback.className = 'bot-settings-feedback is-saved';
+    settingsFeedback.replaceChildren(make('span', '', message));
   }
 
   async function loadSetting(guildId) {
     if (!settingsSection || !settingsSwitch || !guildId || guildId === 'general') return;
     var requestId = ++settingsRequestId;
     setSettingBusy(true, false);
-    clearSettingFeedback();
+    if (settingsFeedback) {
+      settingsFeedback.className = 'bot-settings-feedback';
+      settingsFeedback.textContent = TEXT.autoRename.loading;
+    }
     try {
       var params = new URLSearchParams();
       params.set('serveur', guildId);
@@ -367,6 +367,7 @@
       if (!data.ok) throw new Error(data.error || 'Erreur inconnue');
       if (requestId !== settingsRequestId) return;
       settingsCache[guildId] = Boolean(data.enabled);
+      clearSettingFeedback();
       renderSetting(settingsCache[guildId]);
     } catch (error) {
       if (requestId !== settingsRequestId) return;
@@ -394,7 +395,7 @@
           'Content-Type': 'application/json',
           'x-csrf-token': csrfToken
         },
-        body: JSON.stringify({ guildId: guildId, settingKey: settingKey, enabled: enabled })
+        body: JSON.stringify({ guildId: guildId, enabled: enabled })
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       var data = await response.json();
@@ -437,8 +438,6 @@
     if (subtitle) subtitle.textContent = data.scope.kind === 'server'
       ? TEXT.scopeServer
       : TEXT.scopeGeneral;
-    if (totalCount) totalCount.textContent = String(data.total);
-    if (totalLabel) totalLabel.textContent = data.total > 1 ? TEXT.entries : TEXT.entry;
     if (settingsSection) settingsSection.hidden = data.scope.kind !== 'server';
     if (settingsSection && !settingsSection.hidden) {
       if (typeof settingsCache[data.scope.id] === 'boolean') renderSetting(settingsCache[data.scope.id]);
@@ -494,8 +493,6 @@
       panel.replaceChildren(fragment);
       return;
     }
-
-    fragment.append(make('p', 'bot-log-summary', data.rangeStart + '–' + data.rangeEnd + TEXT.summary + data.total));
 
     var list = make('div', 'row-list');
     data.entries.forEach(function (entry) {

@@ -229,14 +229,34 @@ function deny(req, res, message) {
   });
 }
 
-/** Server-side gate: bot administration. */
+/**
+ * Serveurs explicitement confiés à l'utilisateur authentifié par son ID Discord
+ * de session. Ne confère aucun droit en dehors de /administration/bot.
+ */
+export function getBotServerAdminGuildIds(req) {
+  const userId = req?.session?.user?.id;
+  if (!isDeveloperDiscordId(userId)) {
+    return webConfig.botServerAdminAssignments
+      .filter((assignment) => assignment.userId === userId)
+      .map((assignment) => assignment.guildId);
+  }
+  return [];
+}
+
+export function isBotServerAdminForGuild(req, guildId) {
+  return typeof guildId === 'string' && getBotServerAdminGuildIds(req).includes(guildId);
+}
+
+/** Vrai pour les administrateurs globaux (développeur ou rôle d'admin du bot). */
+export function hasGlobalBotAdminAccess(req) {
+  return isDeveloperSession(req) || hasBotAdminRole(req.memberData);
+}
+
+/** Server-side gate: bot administration (globale ou cantonnée à un serveur). */
 export function requireBotAdminRole(req, res, next) {
   if (!req.session?.user) return requireAuth(req, res, next);
-  if (isDeveloperSession(req)) return next();
-  if (!hasBotAdminRole(req.memberData)) {
-    return deny(req, res, 'Cette section est réservée à l’administration du bot.');
-  }
-  next();
+  if (hasGlobalBotAdminAccess(req) || getBotServerAdminGuildIds(req).length > 0) return next();
+  return deny(req, res, 'Cette section est réservée à l’administration du bot.');
 }
 
 export const formsAccessMessages = Object.freeze({

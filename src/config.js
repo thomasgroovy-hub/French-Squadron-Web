@@ -39,19 +39,55 @@ const DEFAULT_FULL_ADMIN_ROLE_IDS = Object.freeze([
  */
 const DEFAULT_DEVELOPER_DISCORD_IDS = Object.freeze(['977224441828372540']);
 
+/**
+ * Administrateurs cantonnés à un serveur dans l'onglet Administration du bot.
+ * Chaque paire associe un identifiant Discord authenticated (session serveur)
+ * à un seul serveur : aucune de ces personnes n'obtient de droit global, et
+ * leurs permissions sont indépendantes les unes des autres.
+ *
+ * Surchargeable par WEB_BOT_SERVER_ADMIN_ASSIGNMENTS au format
+ * `userId:guildId,userId:guildId`, sans retirer les affectations par défaut.
+ */
+const DEFAULT_BOT_SERVER_ADMIN_ASSIGNMENTS = Object.freeze([
+  Object.freeze({ userId: '731565402110558268', guildId: '1539059740154404884' }),
+  Object.freeze({ userId: '943467729711661076', guildId: '1559596998032629911' }),
+  Object.freeze({ userId: '786612532617281606', guildId: '1539972273220489268' }),
+]);
+
+const SNOWFLAKE_RE = /^\d{17,20}$/;
+
 function parseRoleIdList(raw, fallback) {
   const entries = (typeof raw === 'string' ? raw : '')
     .split(/[\s,]+/)
     .map((entry) => entry.trim())
     // Un snowflake Discord fait 17 à 20 chiffres : filtrer ici évite qu'un
     // reste de configuration ne soit silencieusement traité comme un rôle.
-    .filter((entry) => /^\d{17,20}$/.test(entry));
+    .filter((entry) => SNOWFLAKE_RE.test(entry));
   const unique = [...new Set(entries)];
   return Object.freeze(unique.length ? unique : fallback);
 }
 
 function uniqueRoleIds(...lists) {
   return Object.freeze([...new Set(lists.flat().filter(Boolean))]);
+}
+
+function parseBotServerAdminAssignments(raw, fallback) {
+  const byUser = new Map();
+  const add = (userId, guildId) => {
+    if (SNOWFLAKE_RE.test(userId) && SNOWFLAKE_RE.test(guildId)) {
+      byUser.set(userId, Object.freeze({ userId, guildId }));
+    }
+  };
+  for (const assignment of fallback) {
+    add(assignment.userId, assignment.guildId);
+  }
+  for (const entry of typeof raw === 'string' ? raw.split(/[\s,]+/) : []) {
+    const pair = String(entry || '').split(':');
+    if (pair.length !== 2) continue;
+    const [userId, guildId] = pair.map((part) => part.trim());
+    add(userId, guildId);
+  }
+  return Object.freeze([...byUser.values()]);
 }
 
 const fullAdminRoleIds = uniqueRoleIds(
@@ -115,6 +151,11 @@ export const webConfig = {
   // Superutilisateur par identifiant Discord (session server-side), indépendant
   // de toute attribution de rôle.
   developerDiscordIds,
+  // Administrateurs limités à un serveur donné dans /administration/bot.
+  botServerAdminAssignments: parseBotServerAdminAssignments(
+    process.env.WEB_BOT_SERVER_ADMIN_ASSIGNMENTS,
+    DEFAULT_BOT_SERVER_ADMIN_ASSIGNMENTS,
+  ),
   // Rôle donnant accès au panneau de sanctions sur la fiche profil.
   targetRoleId,
   targetRoleIds: uniqueRoleIds([targetRoleId], fullAdminRoleIds),
